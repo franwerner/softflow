@@ -1,13 +1,21 @@
 //! `sf`: CLI de Softflow.
 
-use clap::Parser;
+mod adapters;
+mod cli;
 
-/// Reparte stacks de docker compose entre tus máquinas de desarrollo.
-#[derive(Debug, Parser)]
-#[command(name = "sf", version)]
-struct Cli {}
+use std::process::ExitCode;
 
-fn main() {
-    let _cli = Cli::parse();
-    let _ = softflow_core::SCHEMA_VERSION;
+use tracing_subscriber::EnvFilter;
+
+#[tokio::main]
+async fn main() -> ExitCode {
+    // Logs a stderr para no ensuciar la salida JSON. Nivel con SOFTFLOW_LOG (ej: debug).
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            EnvFilter::try_from_env("SOFTFLOW_LOG").unwrap_or_else(|_| EnvFilter::new("warn")),
+        )
+        .with_writer(std::io::stderr)
+        .init();
+
+    cli::run().await
 }
