@@ -131,6 +131,38 @@ pub async fn down(
     run_streamed(command, "compose down").await
 }
 
+/// Last `tail` log lines of a project (optionally one service), with service prefixes.
+pub async fn logs(
+    target: &DockerTarget,
+    project: &str,
+    service: Option<&str>,
+    tail: u32,
+) -> Result<String, ComposeError> {
+    let tail = tail.to_string();
+    let mut command = target.command();
+    command
+        .args([
+            "compose",
+            "--project-name",
+            project,
+            "logs",
+            "--no-color",
+            "--tail",
+        ])
+        .arg(&tail)
+        .args(service)
+        .stdin(Stdio::null());
+    let output = command.output().await.map_err(DockerError::Spawn)?;
+    if !output.status.success() {
+        return Err(DockerError::Failed {
+            command: "compose logs".to_owned(),
+            stderr: last_line(&output.stderr),
+        }
+        .into());
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
 /// `docker compose stop` of a project by name: containers stay, so `start` brings it back.
 pub async fn stop(target: &DockerTarget, project: &str) -> Result<(), ComposeError> {
     let mut command = target.command();
