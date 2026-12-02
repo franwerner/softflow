@@ -13,12 +13,12 @@ use crate::config::Config;
 
 #[derive(Debug, clap::Args)]
 pub struct DownArgs {
-    /// Proyecto a bajar. Por defecto, el del directorio actual.
+    /// Project to stop. Default: the compose project of the current directory.
     project: Option<String>,
-    /// Archivos de compose para deducir el proyecto, como `docker compose -f`.
+    /// Compose files used to find the project name, like `docker compose -f`.
     #[arg(short = 'f', long = "file")]
     files: Vec<PathBuf>,
-    /// Argumentos extra para `docker compose down` (después de `--`). Ojo: `-v` borra volúmenes.
+    /// Extra arguments for `docker compose down` (after `--`). Careful: `-v` deletes volumes.
     #[arg(last = true)]
     compose_args: Vec<String>,
 }
@@ -49,10 +49,10 @@ pub async fn run(json: bool, config_path: Option<&Path>, args: &DownArgs) -> any
             .map(|error| format!("{} ({})", error.host, error.reason))
             .collect();
         if unreachable.is_empty() {
-            bail!("no hay un stack de softflow llamado {project}");
+            bail!("there is no softflow stack named {project}");
         }
         bail!(
-            "no encontré {project}; tampoco pude consultar: {}",
+            "{project} not found; these hosts could not be queried: {}",
             unreachable.join(", ")
         );
     }
@@ -61,7 +61,7 @@ pub async fn run(json: bool, config_path: Option<&Path>, args: &DownArgs) -> any
         let host = config.host(host_name)?;
         compose::down(&host.docker_target(), &project, &args.compose_args)
             .await
-            .with_context(|| format!("no se pudo bajar {project} en {host_name}"))?;
+            .with_context(|| format!("cannot stop {project} on {host_name}"))?;
     }
 
     if json {
@@ -71,13 +71,13 @@ pub async fn run(json: bool, config_path: Option<&Path>, args: &DownArgs) -> any
             hosts,
         });
     }
-    println!("{project} detenido en {}", hosts.join(", "));
+    println!("{project} stopped on {}", hosts.join(", "));
     Ok(())
 }
 
 /// Compose project name of the current directory.
 async fn project_of_current_dir(files: &[PathBuf]) -> anyhow::Result<String> {
-    let dir = std::env::current_dir().context("no se pudo leer el directorio actual")?;
+    let dir = std::env::current_dir().context("cannot read the current directory")?;
     let invocation = ComposeInvocation {
         files: discover_files(&dir, files)?,
         dir,

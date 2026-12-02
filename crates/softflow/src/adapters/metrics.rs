@@ -49,7 +49,7 @@ impl HostProbe for LocalProbe {
 
         Ok(HostMetrics {
             schema_version: SCHEMA_VERSION,
-            hostname: System::host_name().unwrap_or_else(|| "desconocido".to_owned()),
+            hostname: System::host_name().unwrap_or_else(|| "unknown".to_owned()),
             cpu: CpuMetrics {
                 cores: u32::try_from(system.cpus().len()).unwrap_or(u32::MAX),
                 usage_pct: system.global_cpu_usage(),

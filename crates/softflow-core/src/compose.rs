@@ -98,10 +98,10 @@ pub enum HostConstraint {
 impl std::fmt::Display for HostConstraint {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::NetworkModeHost { service } => write!(f, "{service} usa network_mode: host"),
-            Self::DockerSocket { service } => write!(f, "{service} monta el socket de Docker"),
-            Self::Devices { service } => write!(f, "{service} usa dispositivos del host"),
-            Self::Gpu { service } => write!(f, "{service} reserva GPU"),
+            Self::NetworkModeHost { service } => write!(f, "{service} uses network_mode: host"),
+            Self::DockerSocket { service } => write!(f, "{service} mounts the Docker socket"),
+            Self::Devices { service } => write!(f, "{service} uses host devices"),
+            Self::Gpu { service } => write!(f, "{service} reserves a GPU"),
         }
     }
 }

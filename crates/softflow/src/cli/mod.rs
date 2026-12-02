@@ -12,15 +12,15 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 
-/// Reparte stacks de docker compose entre tus máquinas de desarrollo.
+/// Places docker compose stacks on whichever of your development hosts has room.
 #[derive(Debug, Parser)]
 #[command(name = "sf", version)]
 struct Cli {
-    /// Salida en JSON estable (para agentes y scripts, ADR 0011).
+    /// Stable JSON output, for agents and scripts (errors included).
     #[arg(long, global = true)]
     json: bool,
 
-    /// Ruta a softflow.toml (por defecto ~/.config/softflow/softflow.toml).
+    /// Path to softflow.toml (default: ~/.config/softflow/softflow.toml).
     #[arg(long, global = true, env = "SOFTFLOW_CONFIG")]
     config: Option<PathBuf>,
 
@@ -30,15 +30,15 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Command {
-    /// Métricas de esta máquina: CPU, RAM, disco y contenedores.
+    /// Metrics of this host: CPU, RAM, disk and running containers.
     Probe,
-    /// Estado y puntaje de todas las máquinas configuradas.
+    /// Status and placement score (0-100, higher = more free) of every configured host.
     Hosts,
-    /// Stacks manejados por softflow y en qué máquina corren.
+    /// Stacks managed by softflow and the host each one runs on.
     Ls,
-    /// Levanta el compose del directorio actual en una máquina.
+    /// Start the compose project of the current directory on a host.
     Up(up::UpArgs),
-    /// Baja un stack de softflow esté donde esté.
+    /// Stop a softflow stack wherever it runs.
     Down(down::DownArgs),
 }
 

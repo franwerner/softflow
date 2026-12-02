@@ -16,19 +16,19 @@ use crate::config::Config;
 
 #[derive(Debug, clap::Args)]
 pub struct UpArgs {
-    /// Host donde levantar (nombre en softflow.toml). Por defecto, el local.
+    /// Host to start the stack on (a name from softflow.toml). Default: the local host.
     #[arg(long)]
     on: Option<String>,
-    /// Archivos de compose, como `docker compose -f`.
+    /// Compose files, like `docker compose -f`.
     #[arg(short = 'f', long = "file")]
     files: Vec<PathBuf>,
-    /// Nombre del proyecto, como `docker compose -p`.
+    /// Project name, like `docker compose -p`.
     #[arg(short = 'p', long)]
     project: Option<String>,
-    /// Levantar en un host remoto aunque el stack esté atado al host local.
+    /// Start on a remote host even if the stack is tied to the local host.
     #[arg(long)]
     force: bool,
-    /// Argumentos extra para `docker compose up` (después de `--`).
+    /// Extra arguments for `docker compose up` (after `--`).
     #[arg(last = true)]
     compose_args: Vec<String>,
 }
@@ -50,7 +50,7 @@ pub async fn run(json: bool, config_path: Option<&Path>, args: &UpArgs) -> anyho
         None => local,
     };
 
-    let dir = std::env::current_dir().context("no se pudo leer el directorio actual")?;
+    let dir = std::env::current_dir().context("cannot read the current directory")?;
     let mut invocation = ComposeInvocation {
         files: discover_files(&dir, &args.files)?,
         dir: dir.clone(),
@@ -65,7 +65,7 @@ pub async fn run(json: bool, config_path: Option<&Path>, args: &UpArgs) -> anyho
         if !constraints.is_empty() && !args.force {
             let reasons: Vec<String> = constraints.iter().map(ToString::to_string).collect();
             bail!(
-                "{} está atado al host local ({}); usá --force para levantarlo en {} igual",
+                "{} is tied to the local host ({}); pass --force to start it on {} anyway",
                 project.name,
                 reasons.join("; "),
                 target.name
@@ -73,15 +73,15 @@ pub async fn run(json: bool, config_path: Option<&Path>, args: &UpArgs) -> anyho
         }
         if !project.bind_mounts().is_empty() {
             warnings.push(format!(
-                "{} monta carpetas locales: hasta que exista la sync (fase 4), {} necesita \
-                 los mismos archivos en {}",
+                "{} bind-mounts local folders: code sync is not implemented yet, so {} needs \
+                 the same files at {}",
                 project.name,
                 target.name,
                 dir.display()
             ));
         }
         warnings.push(format!(
-            "los puertos quedan en {}; los túneles a localhost llegan en la fase 3",
+            "ports are published on {}, not on localhost (tunnels are not implemented yet)",
             target.name
         ));
     }
@@ -93,7 +93,7 @@ pub async fn run(json: bool, config_path: Option<&Path>, args: &UpArgs) -> anyho
         .find(|stack| stack.project == project.name && stack.host != target.name)
     {
         bail!(
-            "{} ya corre en {}; bajalo primero con `sf down {}`",
+            "{} is already running on {}; stop it first with `sf down {}`",
             project.name,
             running.host,
             project.name
@@ -103,7 +103,7 @@ pub async fn run(json: bool, config_path: Option<&Path>, args: &UpArgs) -> anyho
     let labels = stack_labels(&project.name, &local.name, &dir.display().to_string());
     let override_file = std::env::temp_dir().join(format!("softflow-{}-labels.yaml", project.name));
     std::fs::write(&override_file, project.labels_override(&labels))
-        .with_context(|| format!("no se pudo escribir {}", override_file.display()))?;
+        .with_context(|| format!("cannot write {}", override_file.display()))?;
     let result = invocation
         .up(&target.docker_target(), &override_file, &args.compose_args)
         .await;
@@ -121,7 +121,7 @@ pub async fn run(json: bool, config_path: Option<&Path>, args: &UpArgs) -> anyho
         });
     }
     let ports_text = if ports.is_empty() {
-        "sin puertos publicados".to_owned()
+        "no published ports".to_owned()
     } else {
         ports
             .iter()
@@ -129,12 +129,9 @@ pub async fn run(json: bool, config_path: Option<&Path>, args: &UpArgs) -> anyho
             .collect::<Vec<_>>()
             .join(", ")
     };
-    println!(
-        "{} corriendo en {} ({ports_text})",
-        project.name, target.name
-    );
+    println!("{} running on {} ({ports_text})", project.name, target.name);
     for warning in &warnings {
-        eprintln!("aviso: {warning}");
+        eprintln!("warning: {warning}");
     }
     Ok(())
 }

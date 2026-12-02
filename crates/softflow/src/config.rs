@@ -65,13 +65,13 @@ impl Config {
         };
         match std::fs::read_to_string(&path) {
             Ok(text) => {
-                Self::parse(&text).with_context(|| format!("config inválida en {}", path.display()))
+                Self::parse(&text).with_context(|| format!("invalid config in {}", path.display()))
             }
             Err(err) if !required && err.kind() == ErrorKind::NotFound => {
                 tracing::debug!(path = %path.display(), "no config file: using the local host only");
                 Ok(Self::local_only())
             }
-            Err(err) => Err(err).with_context(|| format!("no se pudo leer {}", path.display())),
+            Err(err) => Err(err).with_context(|| format!("cannot read {}", path.display())),
         }
     }
 
@@ -91,7 +91,7 @@ impl Config {
             .ok_or_else(|| {
                 let known: Vec<&str> = self.hosts.iter().map(|host| host.name.as_str()).collect();
                 anyhow::anyhow!(
-                    "no hay un host llamado `{name}` en la config (hosts: {})",
+                    "no host named `{name}` in the config (hosts: {})",
                     known.join(", ")
                 )
             })
@@ -109,12 +109,12 @@ impl Config {
     fn validate(&self) -> anyhow::Result<()> {
         let locals = self.hosts.iter().filter(|host| host.local).count();
         if locals != 1 {
-            bail!("tiene que haber exactamente un host con `local = true` (hay {locals})");
+            bail!("exactly one host must have `local = true` (found {locals})");
         }
         let mut names = HashSet::new();
         for host in &self.hosts {
             if !names.insert(host.name.as_str()) {
-                bail!("el host `{}` está repetido", host.name);
+                bail!("host `{}` is defined more than once", host.name);
             }
         }
         Ok(())

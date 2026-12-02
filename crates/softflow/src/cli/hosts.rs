@@ -72,8 +72,8 @@ async fn report(host: HostConfig, policy: PlacementPolicy) -> HostReport {
 
 fn print_table(reports: &[HostReport]) {
     println!(
-        "{:<12} {:<9} {:>9} {:>17} {:>11} {:>6} {:>8}",
-        "HOST", "ESTADO", "CPU", "RAM LIBRE", "DISCO LIBRE", "CONT.", "PUNTAJE"
+        "{:<12} {:<11} {:>9} {:>17} {:>9} {:>10} {:>6}",
+        "HOST", "STATUS", "CPU", "FREE MEMORY", "FREE DISK", "CONTAINERS", "SCORE"
     );
     for report in reports {
         match report {
@@ -93,12 +93,12 @@ fn print_table(reports: &[HostReport]) {
                     .containers_running
                     .map_or_else(|| "?".to_owned(), |n| n.to_string());
                 println!(
-                    "{name:<12} {:<9} {cpu:>9} {ram:>17} {disk:>11} {containers:>6} {score:>8}",
-                    "ok"
+                    "{name:<12} {:<11} {cpu:>9} {ram:>17} {disk:>9} {containers:>10} {score:>6}",
+                    "available"
                 );
             }
             HostReport::Unavailable { name, reason } => {
-                println!("{name:<12} {:<9} {reason}", "caído");
+                println!("{name:<12} {:<11} {reason}", "unavailable");
             }
         }
     }

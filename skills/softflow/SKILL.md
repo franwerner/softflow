@@ -37,7 +37,7 @@ Run `sf up` from the project directory (where the compose file is). Host names c
   - `sf ls` → `{ "schema_version", "stacks": [{ "project", "host", "running", "total", "ports", "origin", "path" }], "errors": [{ "host", "reason" }] }`
   - `sf hosts` → `{ "schema_version", "hosts": [{ "status": "available", "name", "score", "metrics" } | { "status": "unavailable", "name", "reason" }] }`
 - Failure: exit code `1` and `{ "schema_version", "error": { "code", "message" } }` on stdout.
-  The message is human-readable (Spanish); show it to the user.
+  The message explains what failed and usually what to do next; relay it to the user.
 - Docker's own progress output goes to stderr; ignore it unless the command failed.
 
 ## Rules

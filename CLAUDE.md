@@ -51,8 +51,9 @@ Tools installed with `mise`: `rust`, `just`, `typos`, `lefthook`, `cargo-deny`.
 
 ## Conventions
 
-- Documentation, code, comments and logs are in English. CLI messages shown to the user
-  are currently in Spanish.
+- Everything is in English: documentation, code, comments, logs and CLI output (help,
+  errors, tables). The main consumers of `sf` are LLM agents, so messages must be clear,
+  specific and actionable (say what failed and what to do next).
 - Commits in English, Conventional Commits style (`feat:`, `fix:`, `docs:`, `chore:`,
   `refactor:`, `test:`), one per logical change.
 - Important design decisions → new ADR in `docs/adr/` (+ index).

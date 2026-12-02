@@ -13,13 +13,13 @@ const DOCKER_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[derive(Debug, thiserror::Error)]
 pub enum DockerError {
-    #[error("no se pudo ejecutar docker: {0}")]
+    #[error("cannot run docker: {0}")]
     Spawn(#[source] std::io::Error),
-    #[error("docker no respondió en {}s", .0.as_secs())]
+    #[error("docker did not answer within {}s", .0.as_secs())]
     Timeout(Duration),
-    #[error("`docker {command}` falló: {stderr}")]
+    #[error("`docker {command}` failed: {stderr}")]
     Failed { command: String, stderr: String },
-    #[error("salida inesperada de docker: {0}")]
+    #[error("unexpected docker output: {0}")]
     Parse(#[source] serde_json::Error),
 }
 
@@ -124,7 +124,7 @@ pub fn last_line(stderr: &[u8]) -> String {
         .lines()
         .rev()
         .find(|line| !line.trim().is_empty())
-        .unwrap_or("sin detalle")
+        .unwrap_or("no details")
         .trim()
         .to_owned()
 }
@@ -147,6 +147,6 @@ mod tests {
     #[test]
     fn last_line_skips_blank_lines() {
         assert_eq!(last_line(b"first\nreal error\n\n"), "real error");
-        assert_eq!(last_line(b""), "sin detalle");
+        assert_eq!(last_line(b""), "no details");
     }
 }

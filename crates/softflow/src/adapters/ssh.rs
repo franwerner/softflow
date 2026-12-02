@@ -11,13 +11,13 @@ const PROBE_TIMEOUT: Duration = Duration::from_secs(3);
 
 #[derive(Debug, thiserror::Error)]
 pub enum SshProbeError {
-    #[error("no respondió en {}s", .0.as_secs())]
+    #[error("did not answer within {}s", .0.as_secs())]
     Timeout(Duration),
-    #[error("no se pudo ejecutar ssh: {0}")]
+    #[error("cannot run ssh: {0}")]
     Spawn(#[source] std::io::Error),
     #[error("{0}")]
     Remote(String),
-    #[error("respuesta inválida de `sf probe`: {0}")]
+    #[error("invalid response from `sf probe`: {0}")]
     InvalidResponse(#[source] serde_json::Error),
 }
 
@@ -61,7 +61,7 @@ impl HostProbe for SshProbe {
                 .lines()
                 .rev()
                 .find(|line| !line.trim().is_empty())
-                .unwrap_or("ssh terminó con error")
+                .unwrap_or("ssh exited with an error")
                 .trim()
                 .to_owned();
             return Err(SshProbeError::Remote(reason));

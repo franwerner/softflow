@@ -1,40 +1,7 @@
-# typos: spell checker for code and documentation.
-# Docs and comments are in English, but CLI messages shown to users are in Spanish.
-# If typos flags a valid Spanish word, add it below as `palabra = "palabra"`
-# (lowercase covers all variants).
+# typos: spell checker for code and documentation (everything is in English).
+# For a false positive, add it below as `word = "word"`.
 
 [files]
 extend-exclude = ["target/", "Cargo.lock"]
 
 [default.extend-words]
-aceptable = "aceptable"
-accesible = "accesible"
-aprox = "aprox"
-argumentos = "argumentos"
-calcular = "calcular"
-cliente = "cliente"
-comando = "comando"
-comandos = "comandos"
-componente = "componente"
-componentes = "componentes"
-conflictos = "conflictos"
-contextos = "contextos"
-conveniente = "conveniente"
-decisiones = "decisiones"
-dependencias = "dependencias"
-diagrama = "diagrama"
-diagramas = "diagramas"
-fase = "fase"
-fases = "fases"
-funcional = "funcional"
-hace = "hace"
-implementaciones = "implementaciones"
-inicial = "inicial"
-interactivo = "interactivo"
-momento = "momento"
-normales = "normales"
-originales = "originales"
-requiere = "requiere"
-responde = "responde"
-varios = "varios"
-versiones = "versiones"

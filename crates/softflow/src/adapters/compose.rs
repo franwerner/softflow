@@ -26,7 +26,7 @@ const OVERRIDE_FILES: [&str; 4] = [
 
 #[derive(Debug, thiserror::Error)]
 pub enum ComposeError {
-    #[error("no hay archivo de compose en {}", .0.display())]
+    #[error("no compose file in {}", .0.display())]
     NoComposeFile(PathBuf),
     #[error(transparent)]
     Docker(#[from] DockerError),
@@ -150,7 +150,7 @@ async fn run_streamed(mut command: Command, label: &str) -> Result<(), ComposeEr
     } else {
         Err(DockerError::Failed {
             command: label.to_owned(),
-            stderr: format!("terminó con {status} (ver la salida de docker arriba)"),
+            stderr: format!("exited with {status} (see docker's output above)"),
         }
         .into())
     }

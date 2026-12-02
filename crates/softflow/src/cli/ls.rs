@@ -38,11 +38,11 @@ pub async fn run(json: bool, config_path: Option<&Path>) -> anyhow::Result<()> {
     }
 
     if stacks.is_empty() {
-        println!("No hay stacks manejados por softflow.");
+        println!("No stacks managed by softflow.");
     } else {
         println!(
-            "{:<28} {:<12} {:>9}  {:<24} ORIGEN",
-            "PROYECTO", "HOST", "SERVICIOS", "PUERTOS"
+            "{:<28} {:<12} {:>9}  {:<24} ORIGIN",
+            "PROJECT", "HOST", "SERVICES", "PORTS"
         );
         for stack in &stacks {
             let ports = stack
@@ -62,10 +62,7 @@ pub async fn run(json: bool, config_path: Option<&Path>) -> anyhow::Result<()> {
         }
     }
     for error in &errors {
-        eprintln!(
-            "aviso: no se pudo consultar {}: {}",
-            error.host, error.reason
-        );
+        eprintln!("warning: cannot query {}: {}", error.host, error.reason);
     }
     Ok(())
 }
