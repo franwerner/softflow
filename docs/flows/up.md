@@ -1,75 +1,76 @@
-# Flujo: `sf up`
+# Flow: `sf up`
 
-## Objetivo
+## Goal
 
-Levantar el stack de compose del directorio actual en la máquina más conveniente,
-dejando sus puertos disponibles en `localhost` del host de origen.
+Start the compose stack of the current directory on the most suitable host, leaving its
+ports available on `localhost` of the origin host.
 
 ```
-sf up                 # elige host automáticamente
-sf up --on notebook   # fuerza un host
-sf up -- -d --build   # todo lo que va después de -- se pasa a docker compose up
+sf up                 # picks the host automatically
+sf up --on beta       # forces a host
+sf up -- -d --build   # everything after -- is passed to docker compose up
 ```
 
-## Diagrama
+## Diagram
 
 ```mermaid
 sequenceDiagram
-    actor U as Usuario
+    actor U as User
     participant CLI as sf up
     participant CORE as core::placement
     participant DC as docker compose (local)
     participant MUT as Mutagen
-    participant RD as Docker del host elegido
+    participant RD as Docker on the chosen host
     participant D as sf daemon
 
-    U->>CLI: sf up (en /home/franquillo/proyectos/X)
+    U->>CLI: sf up (in ~/proyectos/<project>)
     CLI->>DC: docker compose config --format json
-    DC-->>CLI: servicios, puertos, volúmenes, network_mode
-    CLI->>CLI: probe de todos los hosts (ver probe-and-hosts.md)
-    CLI->>CORE: elegir host(stack, métricas, config)
-    CORE-->>CLI: plan (host destino + pasos)
-    alt host destino es remoto
-        CLI->>MUT: asegurar sesión de sync del proyecto
-        MUT-->>CLI: primera sync completa
+    DC-->>CLI: services, ports, volumes, network_mode
+    CLI->>CLI: probe all hosts (see probe-and-hosts.md)
+    CLI->>CORE: choose host(stack, metrics, config)
+    CORE-->>CLI: plan (target host + steps)
+    alt target host is remote
+        CLI->>MUT: ensure project sync session
+        MUT-->>CLI: first sync complete
     end
-    CLI->>RD: docker --context <host> compose up -d (+ override con labels softflow.*)
-    RD-->>CLI: contenedores arriba
-    alt host destino es remoto
-        CLI->>D: abrir túneles para los puertos publicados
-        D-->>CLI: túneles listos
+    CLI->>RD: docker --context <host> compose up -d (+ override with softflow.* labels)
+    RD-->>CLI: containers up
+    alt target host is remote
+        CLI->>D: open tunnels for published ports
+        D-->>CLI: tunnels ready
     end
-    CLI-->>U: "X corriendo en <host>; puertos en localhost: ..."
+    CLI-->>U: "<project> running on <host>; ports on localhost: ..."
 ```
 
-## Reglas de ubicación
+## Placement rules
 
-En orden:
+In order:
 
-1. `--on <host>` manda.
-2. Proyecto fijado en la config (`[projects.X] pin = "pc"`).
-3. Stack con restricciones de host (`network_mode: host`, `devices`, GPU, montaje de
-   `/var/run/docker.sock`): va al host local.
-4. Si no, el host con mayor puntaje. Si el local tiene puntaje ≥ `prefer_local_above`
-   (por defecto 40), se queda local para evitar sync innecesaria.
+1. `--on <host>` wins.
+2. Project pinned in the config (`[projects.X] pin = "beta"`).
+3. Stack with host restrictions (`network_mode: host`, `devices`, GPU, mounting
+   `/var/run/docker.sock`): goes to the local host.
+4. Otherwise, the host with the highest score. If the local host scores ≥
+   `prefer_local_above` (default 40), the stack stays local to avoid unnecessary sync.
 
-## Labels que se agregan
+## Labels added
 
-Por override de compose, en todos los servicios:
+Added by a compose override, on all services:
 
 ```
 softflow.managed=true
-softflow.project=<proyecto>
-softflow.origin=<host de origen>
-softflow.path=<ruta absoluta>
+softflow.project=<project>
+softflow.origin=<origin host>
+softflow.path=<absolute path>
 ```
 
-## Errores y casos borde
+## Errors and edge cases
 
-- **Puerto ocupado en localhost** (al abrir el túnel): se informa qué proceso lo usa; el
-  stack queda arriba en el remoto y se puede reintentar con `sf tunnels`.
-- **Sync que no termina** (proyecto enorme): se muestra el progreso; `Ctrl+C` cancela sin
-  levantar nada.
-- **El stack ya corre en otro host:** no se duplica; se informa dónde está.
-- **Host destino cae a mitad:** se muestra el error de compose tal cual; nada queda a
-  medias en local.
+- **Port already in use on localhost** (when opening the tunnel): the process using it is
+  reported; the stack stays up on the remote host and you can retry with `sf tunnels`.
+- **Sync that does not finish** (very large project): progress is shown; `Ctrl+C` cancels
+  without starting anything.
+- **Stack already running on another host:** it is not duplicated; the output says where it
+  is.
+- **Target host fails mid-way:** the compose error is shown as-is; nothing is left half-done
+  on the local host.

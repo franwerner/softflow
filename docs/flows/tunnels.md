@@ -1,35 +1,36 @@
-# Flujo: túneles en `sf daemon`
+# Flow: tunnels in `sf daemon`
 
-## Objetivo
+## Goal
 
-Que `localhost:<puerto>` del host de origen llegue al stack que corre en otro host, de
-forma estable.
+Make `localhost:<port>` on the origin host reach the stack running on another host, in a
+stable way.
 
-## Estados de un túnel
+## Tunnel states
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Abriendo: sf up pide túnel
-    Abriendo --> Activo: ssh -L conectó
-    Abriendo --> Fallido: puerto local ocupado / SSH rechazado
-    Activo --> Reconectando: proceso ssh murió
-    Reconectando --> Activo: reconectó
-    Reconectando --> Fallido: 5 intentos sin éxito
-    Fallido --> Abriendo: sf tunnels retry
-    Activo --> [*]: sf down
-    Fallido --> [*]: sf down
+    [*] --> Opening: sf up requests a tunnel
+    Opening --> Active: ssh -L connected
+    Opening --> Failed: local port in use / SSH refused
+    Active --> Reconnecting: ssh process died
+    Reconnecting --> Active: reconnected
+    Reconnecting --> Failed: 5 failed attempts
+    Failed --> Opening: sf tunnels retry
+    Active --> [*]: sf down
+    Failed --> [*]: sf down
 ```
 
-## Detalle
+## Details
 
-- Comando por puerto:
+- Command per port:
   `ssh -N -L 127.0.0.1:<p>:127.0.0.1:<p> -o ExitOnForwardFailure=yes -o ServerAliveInterval=10 <host>`.
-- Backoff de reconexión: 1, 2, 4, 8 y 16 s.
-- Al arrancar, el daemon reconstruye los túneles necesarios con `sf ls` (labels
-  `softflow.origin` = este host), así sobreviven a un reinicio.
-- `sf` habla con el daemon por `$XDG_RUNTIME_DIR/softflow.sock` (JSON por línea).
+- Reconnect backoff: 1, 2, 4, 8 and 16 s.
+- On startup, the daemon rebuilds the required tunnels using `sf ls` (labels
+  `softflow.origin` = this host), so they survive a restart.
+- `sf` talks to the daemon through `$XDG_RUNTIME_DIR/softflow.sock` (one JSON message per
+  line).
 
-## Por qué escuchar en 127.0.0.1
+## Why listen on 127.0.0.1
 
-Solo este host necesita el acceso. Los contenedores locales llegan igual con
-`host.docker.internal`, que apunta al host.
+Only this host needs access. Local containers still reach it through
+`host.docker.internal`, which points to the host.

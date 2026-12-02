@@ -1,69 +1,68 @@
 # CLAUDE.md
 
-Guía para trabajar en Softflow con Claude (y para cualquier persona nueva en el repo).
+Guide for working on Softflow with Claude (and for anyone new to the repo).
 
-## Qué es
+## What it is
 
-CLI en Rust (`sf`) que reparte stacks de `docker compose` entre varias máquinas de
-desarrollo según sus recursos, sincroniza el código con Mutagen y reenvía los puertos a
-`localhost`. Resumen en [`README.md`](README.md).
+Rust CLI (`sf`) that spreads `docker compose` stacks across several development machines
+based on their resources, syncs code with Mutagen, and forwards ports to `localhost`.
+Summary in [`README.md`](README.md).
 
-## Cómo leer la documentación (obligatorio)
+## How to read the documentation (required)
 
-La documentación está indexada para no tener que leerla entera:
+The documentation is indexed so you don't have to read all of it:
 
-1. **Leé primero [`docs/index.md`](docs/index.md).** Lista cada sección de `docs/` con
-   una descripción de una línea.
-2. Dentro de una sección con muchos archivos (`docs/adr/`, `docs/flows/`), **leé su
-   `index.md`**: es un glosario con una descripción corta de cada archivo.
-3. **Abrí solo los archivos cuya descripción coincida con lo que necesitás.** No leas
-   todos los ADR o flujos "por las dudas".
+1. **Read [`docs/index.md`](docs/index.md) first.** It lists each section of `docs/` with
+   a one-line description.
+2. Inside a section with many files (`docs/adr/`, `docs/flows/`), **read its `index.md`**:
+   it is a glossary with a short description of each file.
+3. **Open only the files whose description matches what you need.** Don't read every ADR
+   or flow "just in case".
 
-Cuando agregues, renombres o borres un archivo en `docs/adr/` o `docs/flows/`,
-**actualizá su `index.md` en el mismo commit**. Lo mismo con `docs/index.md` si agregás
-una sección nueva.
+When you add, rename or delete a file in `docs/adr/` or `docs/flows/`, **update its
+`index.md` in the same commit**. The same goes for `docs/index.md` if you add a new section.
 
-## Arquitectura en una línea
+## Architecture in one line
 
-Hexagonal en un workspace: `crates/softflow-core` es dominio puro (sin I/O, testeable sin
-Docker); `crates/softflow` es el binario `sf` con `adapters/` (docker, ssh, mutagen,
-métricas, llamando a sus CLIs), `cli/` y `daemon/`. Detalle en
+Hexagonal architecture in a workspace: `crates/softflow-core` is pure domain (no I/O,
+testable without Docker); `crates/softflow` is the `sf` binary, with `adapters/` (docker,
+ssh, mutagen, metrics, calling their CLIs), `cli/` and `daemon/`. Details in
 [`docs/architecture.md`](docs/architecture.md).
 
-Reglas (las verifica `just check`, ver ADR 0010):
+Rules (checked by `just check`, see ADR 0010):
 
-- `softflow-core` solo depende de `serde` y `thiserror`. No agregues otra dependencia
-  sin actualizar `scripts/check-core-deps.sh` y escribir un ADR.
-- `softflow-core` no hace I/O: nada de `std::fs`, `std::process`, `std::net` ni `tokio`.
-- Los adaptadores implementan traits definidos en `softflow-core::ports`.
-- Docker, SSH y Mutagen se usan **llamando a sus CLIs**, no con librerías
-  (ver ADR 0003). Siempre con `tokio::process::Command`.
+- `softflow-core` only depends on `serde` and `thiserror`. Don't add another dependency
+  without updating `scripts/check-core-deps.sh` and writing an ADR.
+- `softflow-core` does no I/O: no `std::fs`, `std::process`, `std::net` or `tokio`.
+- Adapters implement the traits defined in `softflow-core::ports`.
+- Docker, SSH and Mutagen are used **by calling their CLIs**, not through libraries
+  (see ADR 0003). Always with `tokio::process::Command`.
 
-## Comandos
+## Commands
 
 ```sh
-just check     # todo: fmt, clippy, tests, cargo-deny, typos, índices de docs, deps del core
-just fmt       # formatear
+just check     # everything: fmt, clippy, tests, cargo-deny, typos, docs indexes, core deps
+just fmt       # format
 just run hosts # cargo run -p softflow -- hosts
 ```
 
-`just check` tiene que pasar antes de cada commit (lefthook lo corre en pre-commit).
-Herramientas instaladas con `mise`: `rust`, `just`, `typos`, `lefthook`, `cargo-deny`.
+`just check` must pass before every commit (lefthook runs it in pre-commit).
+Tools installed with `mise`: `rust`, `just`, `typos`, `lefthook`, `cargo-deny`.
 
-## Convenciones
+## Conventions
 
-- Código, nombres y mensajes de log en inglés. Documentación y mensajes al usuario en
-  español.
-- Commits en inglés, estilo Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`,
-  `refactor:`, `test:`), uno por cambio lógico.
-- Decisiones de diseño importantes → nuevo ADR en `docs/adr/` (+ index).
-- Cambios en un flujo funcional → actualizar su archivo en `docs/flows/`.
-- Errores: `thiserror` en `core/` y adaptadores, `anyhow` solo en `cli/` y `main.rs`.
+- Documentation, code, comments and logs are in English. CLI messages shown to the user
+  are currently in Spanish.
+- Commits in English, Conventional Commits style (`feat:`, `fix:`, `docs:`, `chore:`,
+  `refactor:`, `test:`), one per logical change.
+- Important design decisions → new ADR in `docs/adr/` (+ index).
+- Changes to a functional flow → update its file in `docs/flows/`.
+- Errors: `thiserror` in `core/` and adapters, `anyhow` only in `cli/` and `main.rs`.
 
-## Máquinas
+## Hosts
 
-- `pc` — Linux (Omarchy / Hyprland), host principal, alias SSH `pc`.
-- `notebook` — Windows con WSL2 (Ubuntu); Docker corre dentro de WSL.
-
-Los proyectos viven en `/home/franquillo/proyectos` en **todas** las máquinas (misma ruta;
-ver ADR 0006).
+- Hosts are defined in `softflow.toml` (see `softflow.example.toml`). Exactly one is
+  `local = true`, the machine where `sf` runs; the rest are reached over SSH.
+- Windows hosts run Docker inside WSL2 (see ADR 0008).
+- The projects directory (`~/proyectos` by default) has the same absolute path on every
+  host (see ADR 0006).

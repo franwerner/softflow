@@ -1,10 +1,10 @@
-# Documentación de Softflow
+# Softflow documentation
 
-Leé este índice primero y abrí solo lo que necesites.
+Read this index first and open only what you need.
 
-| Sección | Qué contiene |
+| Section | Contents |
 |---|---|
-| [`architecture.md`](architecture.md) | Visión general: componentes, capas hexagonales, estructura de carpetas, dependencias y límites del sistema. |
-| [`plan.md`](plan.md) | Planificación por fases (0 a 7), con el alcance y el criterio de "terminado" de cada una. |
-| [`adr/`](adr/index.md) | Decisiones de arquitectura (ADR), una por archivo. Ver su `index.md` para el glosario. |
-| [`flows/`](flows/index.md) | Flujos funcionales con diagramas Mermaid (qué pasa en `sf up`, `sf down`, túneles, sync...). Ver su `index.md`. |
+| [`architecture.md`](architecture.md) | Overview: components, hexagonal layers, folder structure, dependencies and system limits. |
+| [`plan.md`](plan.md) | Phased plan (0 to 7), with the scope and "done" criteria of each one. |
+| [`adr/`](adr/index.md) | Architecture decisions (ADR), one per file. See its `index.md` for the glossary. |
+| [`flows/`](flows/index.md) | Functional flows with Mermaid diagrams (what happens in `sf up`, `sf down`, tunnels, sync...). See its `index.md`. |

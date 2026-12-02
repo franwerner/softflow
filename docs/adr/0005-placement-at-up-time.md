@@ -1,22 +1,23 @@
-# 0005 — Ubicar al levantar; no migrar en vivo
+# 0005 — Place at start-up; no live migration
 
-**Estado:** aceptado (2026-12-02)
+**Status:** Accepted (2026-12-02)
 
-## Contexto
+## Context
 
-Muchos stacks tienen volúmenes con datos (por ejemplo, Postgres de Supabase). Moverlos de
-host implica parar, copiar el volumen y volver a levantar. Hacerlo automáticamente
-mientras se trabaja es riesgoso: pérdida de datos o cortes inesperados.
+Many stacks have volumes with data (for example, a Postgres database). Moving them to
+another host means stopping the stack, copying the volume, and starting it again on the
+destination. Doing this automatically while work is in progress is risky: data loss or
+unexpected outages.
 
-## Decisión
+## Decision
 
-- El host se elige **una vez**, en `sf up`.
-- No hay rebalanceo automático de stacks en ejecución.
-- Mover un stack es explícito: `sf move <proyecto> --to <host>` (fase 6). Para, copia los
-  volúmenes nombrados por SSH y levanta en el destino.
+- The host is chosen **once**, in `sf up`.
+- There is no automatic rebalancing of running stacks.
+- Moving a stack is explicit: `sf move <project> --to <host>` (phase 6). It stops the
+  stack, copies the named volumes over SSH, and starts it on the destination.
 
-## Consecuencias
+## Consequences
 
-- Comportamiento predecible: un stack no cambia de lugar solo.
-- Si un host se satura después, `sf hosts` lo muestra y el usuario decide.
-- `sf up` puede sugerir otro host si el preferido está bajo presión.
+- Predictable behavior: a stack never moves on its own.
+- If a host becomes saturated later, `sf hosts` shows it and the user decides.
+- `sf up` may suggest another host if the preferred one is under pressure.

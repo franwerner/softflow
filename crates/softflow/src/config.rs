@@ -130,7 +130,11 @@ mod tests {
         let config = Config::parse(include_str!("../../../softflow.example.toml")).unwrap();
         assert_eq!(config.hosts.len(), 2);
         assert!(config.hosts[0].local);
-        assert_eq!(config.hosts[1].ssh_target(), "notebook");
+        assert_eq!(config.hosts[1].ssh_target(), "beta");
+        assert_eq!(
+            config.hosts[1].docker_target(),
+            DockerTarget::context("beta")
+        );
         assert_eq!(config.placement.min_free_mem_mb, 2048);
     }
 
@@ -144,10 +148,10 @@ mod tests {
     #[test]
     fn ssh_target_defaults_to_name() {
         let config = Config::parse(
-            "[[hosts]]\nname = \"pc\"\nlocal = true\n[[hosts]]\nname = \"notebook\"\n",
+            "[[hosts]]\nname = \"alpha\"\nlocal = true\n[[hosts]]\nname = \"beta\"\n",
         )
         .unwrap();
-        assert_eq!(config.hosts[1].ssh_target(), "notebook");
+        assert_eq!(config.hosts[1].ssh_target(), "beta");
         assert_eq!(config.hosts[1].sf_path, "~/.cargo/bin/sf");
     }
 

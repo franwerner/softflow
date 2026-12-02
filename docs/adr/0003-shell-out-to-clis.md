@@ -1,23 +1,22 @@
-# 0003 — Usar Docker, SSH y Mutagen a través de sus CLIs
+# 0003 — Use Docker, SSH, and Mutagen through their CLIs
 
-**Estado:** aceptado (2026-12-02)
+**Status:** Accepted (2026-12-02)
 
-## Contexto
+## Context
 
-Opciones: librerías (`bollard` para la API de Docker, `russh`/`ssh2` para SSH) o ejecutar
-los CLIs. Compose solo existe completo como plugin del CLI de Docker; ninguna librería de
-Rust lo implementa. Mutagen no tiene API estable para usar como librería. Para SSH, las
-librerías ignoran `~/.ssh/config`, ControlMaster y los agentes configurados.
+Options: libraries (`bollard` for the Docker API, `russh`/`ssh2` for SSH) or running the
+CLIs. Compose only exists in full as a plugin of the Docker CLI; no Rust library
+implements it. Mutagen has no stable API to use as a library. For SSH, libraries ignore
+`~/.ssh/config`, ControlMaster, and the configured agents.
 
-## Decisión
+## Decision
 
-Ejecutar `docker` (con `--context`), `ssh` y `mutagen` como procesos con
-`tokio::process::Command`, pidiendo salida en JSON cuando exista (`--format json`).
+Run `docker` (with `--context`), `ssh`, and `mutagen` as processes via
+`tokio::process::Command`, requesting JSON output where available (`--format json`).
 
-## Consecuencias
+## Consequences
 
-- Compose funciona completo (build, depends_on, profiles, env files).
-- Se reutiliza la config SSH del usuario (alias `pc`, claves, Tailscale).
-- Dependencia de versiones de los CLIs: los adaptadores validan versión mínima en
-  `sf doctor`.
-- El parseo de salida queda encapsulado en cada adaptador.
+- Compose works in full (build, depends_on, profiles, env files).
+- The user's own SSH config is reused (host aliases, keys, Tailscale).
+- Dependency on the CLI versions: the adapters check a minimum version in `sf doctor`.
+- Output parsing is encapsulated in each adapter.

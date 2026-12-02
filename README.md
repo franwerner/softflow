@@ -1,44 +1,44 @@
 # Softflow
 
-Reparte contenedores de Docker entre dos (o más) máquinas de desarrollo según los
-recursos libres de cada una, sin que tus apps se enteren: todo sigue respondiendo en
+Spreads Docker containers across two (or more) development machines based on each
+one's free resources, without your apps noticing: everything keeps responding on
 `localhost`.
 
 ```
-sf up        # levanta el compose del proyecto en la máquina con más recursos libres
-sf ls        # qué stack corre dónde
-sf down      # baja el stack y cierra sus túneles
-sf hosts     # CPU / RAM / disco de cada máquina
+sf up        # starts the project's compose on the host with the most free resources
+sf ls        # which stack runs where
+sf down      # stops the stack and closes its tunnels
+sf hosts     # CPU / RAM / disk of each host
 ```
 
-## Cómo funciona (resumen)
+## How it works (summary)
 
-- **Docker por SSH:** cada máquina controla el Docker de la otra con contextos SSH.
-- **Mutagen:** sincroniza las carpetas de proyectos en **la misma ruta** en todas las
-  máquinas, así los bind mounts y el hot reload funcionan donde sea.
-- **Túneles de puertos:** `sf daemon` reenvía los puertos de los stacks remotos a
-  `localhost`, para que los `.env` no cambien.
-- **Labels de Docker:** cada contenedor lleva `softflow.*`; Docker es la fuente de verdad
-  de qué corre dónde.
+- **Docker over SSH:** each host controls the Docker of the other hosts through SSH contexts.
+- **Mutagen:** syncs the project directories at the **same path** on all hosts, so bind
+  mounts and hot reload work wherever a stack runs.
+- **Port tunnels:** `sf daemon` forwards the ports of remote stacks to `localhost`, so
+  `.env` files don't change.
+- **Docker labels:** each container carries `softflow.*` labels; Docker is the source of
+  truth for what runs where.
 
-Detalle completo en [`docs/`](docs/index.md).
+Full details in [`docs/`](docs/index.md).
 
-## Estado
+## Status
 
-En desarrollo. Ver [`docs/plan.md`](docs/plan.md) para las fases.
+Under development. See [`docs/plan.md`](docs/plan.md) for the phases.
 
-## Requisitos
+## Requirements
 
-- Rust stable (para compilar)
-- En cada máquina: Docker Engine con `docker compose`, servidor SSH y Mutagen
-- Acceso SSH sin contraseña entre las máquinas
+- Stable Rust (to build)
+- On each host: Docker Engine with `docker compose`, an SSH server, and Mutagen
+- Passwordless SSH access between hosts
 
-## Desarrollo
+## Development
 
 ```sh
-just check     # fmt, clippy, tests, cargo-deny, typos y chequeos de arquitectura/docs
+just check     # fmt, clippy, tests, cargo-deny, typos and architecture/docs checks
 just run hosts # cargo run -p softflow -- hosts
 ```
 
-Herramientas (con `mise`): `rust`, `just`, `typos`, `lefthook`, `cargo-deny`.
-Después de clonar: `lefthook install`.
+Tools (via `mise`): `rust`, `just`, `typos`, `lefthook`, `cargo-deny`.
+After cloning: `lefthook install`.

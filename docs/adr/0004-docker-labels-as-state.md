@@ -1,27 +1,27 @@
-# 0004 — Labels de Docker como fuente de verdad
+# 0004 — Docker labels as the source of truth
 
-**Estado:** aceptado (2026-12-02)
+**Status:** Accepted (2026-12-02)
 
-## Contexto
+## Context
 
-Softflow necesita saber qué stack corre en qué host para listar, bajar y abrir túneles.
-Un archivo o base de datos propia se desincroniza si alguien usa `docker` directamente o
-si un host se reinicia.
+Softflow needs to know which stack runs on which host in order to list, stop, and open
+tunnels. A file or database of its own gets out of sync if someone uses `docker` directly
+or if a host restarts.
 
-## Decisión
+## Decision
 
-Al levantar un stack, Softflow agrega labels a sus contenedores (vía override de compose):
+When a stack starts, Softflow adds labels to its containers (via a compose override):
 
 - `softflow.managed=true`
-- `softflow.project=<nombre del proyecto compose>`
-- `softflow.origin=<host desde el que se lanzó>`
-- `softflow.path=<ruta absoluta del proyecto>`
+- `softflow.project=<compose project name>`
+- `softflow.origin=<host the stack was launched from>`
+- `softflow.path=<absolute path of the project>`
 
-El estado se reconstruye consultando `docker ps --filter label=softflow.managed=true` en
-cada host. El daemon solo cachea en memoria.
+The state is rebuilt by querying `docker ps --filter label=softflow.managed=true` on each
+host. The daemon only caches in memory.
 
-## Consecuencias
+## Consequences
 
-- `sf ls` siempre refleja la realidad, aunque se haya usado `docker` a mano.
-- Consultar el estado requiere una llamada SSH por host (aceptable con pocos hosts).
-- Stacks levantados sin Softflow no aparecen, y es lo esperado.
+- `sf ls` always reflects reality, even if `docker` was used by hand.
+- Querying the state requires one SSH call per host (acceptable with a few hosts).
+- Stacks started without Softflow do not appear, and that is expected.

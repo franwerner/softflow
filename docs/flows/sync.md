@@ -1,41 +1,41 @@
-# Flujo: sync de código con Mutagen
+# Flow: code sync with Mutagen
 
-## Objetivo
+## Goal
 
-Que el código del proyecto exista, idéntico y en la misma ruta, en el host donde corre el
-stack (ADR 0006).
+Make the project's code exist, identical and at the same absolute path, on the host where
+the stack runs (ADR 0006).
 
-## Ciclo de vida
+## Lifecycle
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Inexistente
-    Inexistente --> Creando: sf up a host remoto
-    Creando --> SyncInicial: mutagen sync create
-    SyncInicial --> Vigilando: primera sync completa
-    Vigilando --> Pausada: sf down
-    Pausada --> Vigilando: sf up al mismo host
-    Pausada --> [*]: sf sync prune
-    Vigilando --> Conflicto: mismo archivo cambiado en ambos lados
-    Conflicto --> Vigilando: gana el origen (two-way-resolved)
+    [*] --> NonExistent
+    NonExistent --> Creating: sf up to a remote host
+    Creating --> InitialSync: mutagen sync create
+    InitialSync --> Watching: first sync complete
+    Watching --> Paused: sf down
+    Paused --> Watching: sf up to the same host
+    Paused --> [*]: sf sync prune
+    Watching --> Conflict: same file changed on both sides
+    Conflict --> Watching: origin wins (two-way-resolved)
 ```
 
-## Sesión
+## Session
 
 ```
 mutagen sync create \
-  --name sf-<proyecto>-<host> \
+  --name sf-<project>-<host> \
   --label softflow=true \
   --mode two-way-resolved \
   --ignore-vcs \
   --ignore node_modules --ignore .next --ignore dist --ignore target \
   --ignore .turbo --ignore .venv \
-  /home/franquillo/proyectos/<proyecto> \
-  <host>:/home/franquillo/proyectos/<proyecto>
+  ~/proyectos/<project> \
+  <host>:~/proyectos/<project>
 ```
 
-- `two-way-resolved` con el origen como alfa: si hay conflicto, gana el host desde donde
-  se lanzó.
-- `--ignore-vcs` excluye `.git`: el repo se maneja solo desde el origen.
-- Antes de levantar, `sf up` espera a que la sesión esté en estado "watching"
+- `two-way-resolved` with the origin as alpha: on a conflict, the host the command was
+  launched from wins.
+- `--ignore-vcs` excludes `.git`: the repository is managed only from the origin.
+- Before starting, `sf up` waits for the session to reach the "watching" state
   (`mutagen sync flush`).

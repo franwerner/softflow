@@ -1,22 +1,24 @@
-# 0009 — Métricas sin agente, por SSH
+# 0009 — Agentless metrics over SSH
 
-**Estado:** aceptado (2026-12-02)
+**Status:** Accepted (2026-12-02)
 
-## Contexto
+## Context
 
-Para elegir host hacen falta CPU, RAM y disco de cada máquina. Un agente HTTP por host
-suma un puerto abierto, autenticación y otro proceso que mantener.
+Choosing a host requires CPU, RAM, and disk metrics from each machine. An HTTP agent on
+each host adds an open port, authentication, and another process to maintain.
 
-## Decisión
+## Decision
 
-- `sf probe --json` imprime las métricas de la máquina local y termina.
-- Para un host remoto, `sf` ejecuta `ssh <host> sf probe --json` y parsea la salida.
-- Las consultas a varios hosts van en paralelo con un timeout corto (3 s). Un host que no
-  responde queda marcado como no disponible.
+- `sf probe --json` prints the metrics of the local host and exits.
+- For a remote host, `sf` runs `ssh <host> ~/.cargo/bin/sf probe --json` and parses the
+  output. The full path is needed because non-interactive SSH sessions don't load the
+  user's `PATH`; it is configurable per host with `sf_path`.
+- Queries to several hosts run in parallel with a short timeout (3 s). A host that does not
+  respond is marked as unavailable.
 
-## Consecuencias
+## Consequences
 
-- Nada escuchando en la red; la seguridad es la de SSH.
-- `sf` tiene que estar instalado en cada host (el mismo binario).
-- Latencia por consulta de unos 100–300 ms; aceptable porque solo se consulta en
-  `sf up` y `sf hosts`.
+- Nothing listens on the network; security is that of SSH.
+- `sf` must be installed on each host (the same binary).
+- Latency per query is about 100–300 ms; acceptable because it is only queried in `sf up`
+  and `sf hosts`.

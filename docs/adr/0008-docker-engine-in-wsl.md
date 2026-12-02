@@ -1,27 +1,28 @@
-# 0008 — Docker Engine dentro de WSL2 en hosts Windows
+# 0008 — Docker Engine inside WSL2 on Windows hosts
 
-**Estado:** aceptado (2026-12-02)
+**Status:** Accepted (2026-12-02)
 
-## Contexto
+## Context
 
-En Windows, los contenedores Linux siempre corren en una VM. Docker Desktop la oculta y
-monta el disco de Windows con una capa lenta, sin eventos de inotify (hot reload roto) y
-con rutas `C:\...` que no coinciden con las de la PC Linux.
+On Windows, Linux containers always run in a VM. Docker Desktop hides that VM and mounts
+the Windows disk through a slow layer, with no inotify events (hot reload breaks) and with
+`C:\...` paths that differ from the Linux paths on other hosts.
 
-## Decisión
+## Decision
 
-- En hosts Windows se instala una distro WSL2 (Ubuntu) con Docker Engine y `sshd`
-  adentro. No se usa Docker Desktop.
-- Red de WSL en modo `mirrored`, para que los puertos publicados se vean en la IP de la
-  notebook.
-- Los proyectos y Mutagen viven en el filesystem de la distro
-  (`/home/franquillo/proyectos`).
+- On a Windows host, install a WSL2 distro (Ubuntu) with Docker Engine and `sshd` inside.
+  Docker Desktop is not used.
+- WSL networking in `mirrored` mode, so published ports are reachable on the Windows
+  host's IP.
+- Projects and Mutagen live in the distro's filesystem (`~/proyectos`, same absolute path
+  as on the other hosts).
 
-## Consecuencias
+## Consequences
 
-- Rendimiento de archivos e inotify nativos.
-- La ruta coincide con la de la PC (ADR 0006).
-- La instalación inicial requiere permisos de administrador y probablemente un reinicio
-  (script `scripts/setup-notebook.ps1`, fase 0).
-- Ojo con la app de Claude en Windows: lo que se crea dentro de `AppData` desde ella queda
-  virtualizado (MSIX). Los scripts de setup escriben fuera de `AppData`.
+- Native file and inotify performance.
+- The path matches the one on the other hosts (ADR 0006).
+- The initial installation requires administrator rights and probably a restart (script
+  `scripts/setup-windows-host.ps1`, phase 0; flow in `docs/flows/setup-windows-host.md`).
+- Caution with tools packaged as MSIX apps (including some desktop apps): writes they make
+  under `%APPDATA%` or `%LOCALAPPDATA%` are virtualized. Setup scripts therefore write
+  outside AppData.

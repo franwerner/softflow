@@ -1,27 +1,28 @@
-# 0006 — Sync con Mutagen en la misma ruta absoluta
+# 0006 — Mutagen sync at the same absolute path
 
-**Estado:** aceptado (2026-12-02)
+**Status:** Accepted (2026-12-02)
 
-## Contexto
+## Context
 
-Los compose de desarrollo montan código con bind mounts (`./src:/app/src`). Docker
-resuelve esas rutas en el cliente a rutas absolutas y se las pasa al daemon remoto. Si la
-ruta no existe en el host remoto con los mismos archivos, el contenedor arranca vacío.
-Las alternativas (SSHFS/NFS, `docker compose watch`) son lentas, no propagan eventos de
-inotify o exigen tocar cada compose.
+Development compose files mount code with bind mounts (`./src:/app/src`). Docker resolves
+those paths on the client into absolute paths and passes them to the remote daemon. If the
+path does not exist on the remote host with the same files, the container starts empty.
+The alternatives (SSHFS/NFS, `docker compose watch`) are slow, do not propagate inotify
+events, or require changing every compose file.
 
-## Decisión
+## Decision
 
-- Los proyectos viven en `/home/franquillo/proyectos` en **todos** los hosts.
-- Antes de levantar un stack remoto, Softflow asegura una sesión de Mutagen
-  (`two-way-resolved`, alfa = host de origen) para la carpeta del proyecto.
-- Se excluyen de la sync: `node_modules`, `.next`, `dist`, `target`, `.turbo`, `.venv`.
-  Cada host instala sus dependencias.
+- Projects live in the projects directory (`~/proyectos` by default, same absolute path
+  on **every** host).
+- Before starting a remote stack, Softflow ensures a Mutagen session
+  (`two-way-resolved`, alpha = the origin host) for the project folder.
+- These are excluded from the sync: `node_modules`, `.next`, `dist`, `target`, `.turbo`,
+  `.venv`. Each host installs its own dependencies.
 
-## Consecuencias
+## Consequences
 
-- Los compose no se modifican; el hot reload funciona porque los archivos son locales
-  para el contenedor.
-- La primera sync de un proyecto grande tarda; después solo viajan los cambios.
-- Requiere Mutagen instalado en el host de origen (el agente remoto lo instala Mutagen
-  por SSH).
+- Compose files are not modified; hot reload works because the files are local to the
+  container.
+- The first sync of a large project takes a while; afterwards only changes travel.
+- Requires Mutagen installed on the origin host (the remote agent is installed by Mutagen
+  over SSH).

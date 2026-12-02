@@ -1,22 +1,25 @@
-# Configuración de Softflow.
-# Copiar a ~/.config/softflow/softflow.toml (o indicar otra ruta con --config o
-# la variable SOFTFLOW_CONFIG). Sin archivo, Softflow usa solo la máquina local.
+# Softflow configuration.
+# Copy to ~/.config/softflow/softflow.toml (or pass another path with --config or the
+# SOFTFLOW_CONFIG variable). Without a file, Softflow uses only the local host.
 
 [placement]
-# Por debajo de esta RAM disponible (MB), un host recibe puntaje 0.
+# Below this free RAM (MB), a host gets a score of 0.
 min_free_mem_mb = 2048
-# Si el host local tiene al menos este puntaje (0-100), se prefiere aunque otro tenga más.
+# If the local host scores at least this much (0-100), it is preferred even if another host scores higher.
 prefer_local_above = 40
 
-# Exactamente un host con local = true: la máquina donde corre este `sf`.
+# Exactly one host with local = true: the machine where this `sf` runs.
 [[hosts]]
-name = "pc"
+name = "alpha"
 local = true
 
 [[hosts]]
-name = "notebook"
-# Destino SSH, normalmente un alias de ~/.ssh/config (por defecto, el nombre).
-ssh = "notebook"
-# Ruta de `sf` en ese host. Las sesiones SSH no interactivas no cargan el PATH del
-# usuario, por eso va la ruta completa (es donde lo instala `just install`).
+name = "beta"
+# SSH destination, usually an alias in ~/.ssh/config (defaults to the name).
+ssh = "beta"
+# Path to `sf` on that host. Non-interactive SSH sessions don't load the user's PATH,
+# so the full path is used (it's where `just install` puts it).
 sf_path = "~/.cargo/bin/sf"
+# Docker context that points to this host's engine (defaults to the name).
+# Create it with: docker context create beta --docker host=ssh://beta
+docker_context = "beta"

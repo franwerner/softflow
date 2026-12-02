@@ -1,26 +1,26 @@
-# 0002 — Arquitectura hexagonal en un solo crate
+# 0002 — Hexagonal architecture in a single crate
 
-**Estado:** reemplazado por [0010](0010-workspace-with-core-crate.md) (2026-12-02). La
-parte hexagonal sigue vigente; cambia "un solo crate" por un workspace.
+**Status:** Superseded by [0010](0010-workspace-with-core-crate.md) (2026-12-02). The
+hexagonal part still applies; "a single crate" changes to a workspace.
 
-## Contexto
+## Context
 
-La lógica interesante (elegir host, validar restricciones, armar un plan) tiene que poder
-probarse sin Docker ni red. A la vez, el proyecto es chico (estimado 4–8 mil líneas), y un
-workspace de varios crates suma ceremonia sin beneficio todavía.
+The interesting logic (choosing a host, validating constraints, building a plan) must be
+testable without Docker or the network. At the same time, the project is small (estimated
+4–8k lines), and a workspace of several crates adds ceremony with no benefit yet.
 
-## Decisión
+## Decision
 
-- Un solo crate binario `softflow` (binario `sf`).
-- Módulos:
-  - `core/`: dominio puro y traits (puertos). Sin I/O, sin dependencias de los demás
-    módulos.
-  - `adapters/`: implementaciones de los puertos (docker, ssh, mutagen, métricas).
-  - `cli/` y `daemon/`: puntos de entrada; construyen adaptadores y llaman al core.
-- Si el proyecto crece, `core` se extrae primero a su propio crate.
+- A single binary crate `softflow` (binary `sf`).
+- Modules:
+  - `core/`: pure domain and traits (ports). No I/O, no dependencies on the other
+    modules.
+  - `adapters/`: implementations of the ports (docker, ssh, mutagen, metrics).
+  - `cli/` and `daemon/`: entry points; they build the adapters and call the core.
+- If the project grows, `core` is extracted first into its own crate.
 
-## Consecuencias
+## Consequences
 
-- Tests unitarios del core con adaptadores falsos (fakes) en memoria.
-- La regla "core no importa adapters" se verifica en revisión de código. No la impone el
-  compilador mientras sea un solo crate.
+- Unit tests for the core with in-memory fakes of the adapters.
+- The rule "core does not import adapters" is checked in code review. The compiler does
+  not enforce it while this is a single crate.

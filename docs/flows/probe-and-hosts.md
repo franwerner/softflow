@@ -1,17 +1,17 @@
-# Flujo: `sf probe` y `sf hosts`
+# Flow: `sf probe` and `sf hosts`
 
-## Objetivo
+## Goal
 
-Saber cuántos recursos libres tiene cada máquina, para mostrarlos (`sf hosts`) y para
-elegir dónde levantar (`sf up`).
+Know how many free resources each host has, to display them (`sf hosts`) and to choose
+where to start a stack (`sf up`).
 
 ## `sf probe --json`
 
-Corre en la máquina local y termina. Devuelve:
+Runs on the local host and exits. Agents and scripts consume the JSON output. Example:
 
 ```json
 {
-  "hostname": "omarchy",
+  "hostname": "alpha",
   "cpu": { "cores": 16, "usage_pct": 41.2, "load_1m": 5.8 },
   "memory": { "total_mb": 31800, "available_mb": 4100 },
   "disk": { "path": "/home", "total_gb": 900, "available_gb": 210 },
@@ -24,37 +24,42 @@ Corre en la máquina local y termina. Devuelve:
 
 ```mermaid
 sequenceDiagram
-    actor U as Usuario
+    actor U as User
     participant CLI as sf hosts
     participant CFG as Config
-    participant L as Host local
-    participant R as Host remoto
+    participant L as Local host
+    participant R as Remote host
     U->>CLI: sf hosts
-    CLI->>CFG: leer softflow.toml (lista de hosts)
-    par en paralelo, timeout 3 s
-        CLI->>L: sf probe --json (proceso local)
-        L-->>CLI: métricas
+    CLI->>CFG: read softflow.toml (host list)
+    par in parallel, 3 s timeout
+        CLI->>L: sf probe --json (local process)
+        L-->>CLI: metrics
     and
-        CLI->>R: ssh <host> sf probe --json
-        R-->>CLI: métricas
+        CLI->>R: ssh <host> ~/.cargo/bin/sf probe --json
+        R-->>CLI: metrics
     end
-    CLI->>CLI: calcular puntaje de cada host
-    CLI-->>U: tabla: host, CPU, RAM libre, disco, contenedores, puntaje
+    CLI->>CLI: compute score of each host
+    CLI-->>U: table: host, CPU, free RAM, disk, containers, score
 ```
 
-## Puntaje
+The remote probe runs `ssh <host> ~/.cargo/bin/sf probe --json`. Non-interactive SSH
+sessions do not load the user's `PATH`, so the binary is called by its full path. This path
+is configurable with `sf_path`. Each remote probe has a 3 s timeout.
 
-El puntaje (0 a 100, más alto = más libre) lo calcula `core::placement`:
+## Score
 
-- 60 % RAM disponible relativa,
-- 30 % CPU libre (100 − uso),
-- 10 % disco disponible.
+The score (0 to 100, higher = more free) is computed by `core::placement`:
 
-Un host bajo el umbral de RAM mínima (`min_free_mem_mb` en la config) recibe puntaje 0.
+- 60% available RAM (relative),
+- 30% free CPU (100 − usage),
+- 10% available disk.
 
-## Errores
+A host below the minimum free RAM threshold (`min_free_mem_mb` in the config) gets a score
+of 0.
 
-- Host que no responde en 3 s: aparece como `no disponible` con el motivo (timeout,
-  SSH rechazado, `sf` no instalado).
-- JSON inválido o versión de `sf` distinta: se muestra la advertencia y se sigue con los
-  demás hosts.
+## Errors
+
+- Host that does not respond within 3 s: shown as `unavailable` with the reason (timeout,
+  SSH refused, `sf` not installed).
+- Invalid JSON or a different `sf` version: a warning is shown and the other hosts are
+  still listed.

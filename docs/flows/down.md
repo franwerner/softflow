@@ -1,40 +1,40 @@
-# Flujo: `sf down`
+# Flow: `sf down`
 
-## Objetivo
+## Goal
 
-Bajar el stack del proyecto actual esté donde esté, y limpiar lo que Softflow abrió para
-él (túneles, sync).
+Stop the current project's stack wherever it runs, and clean up what Softflow opened for it
+(tunnels, sync).
 
 ```
-sf down              # proyecto del directorio actual
-sf down X            # por nombre
-sf down -- -v        # pasa flags a docker compose down (ojo: -v borra volúmenes)
+sf down              # project of the current directory
+sf down X            # by name
+sf down -- -v        # passes flags to docker compose down (careful: -v deletes volumes)
 ```
 
-## Diagrama
+## Diagram
 
 ```mermaid
 sequenceDiagram
-    actor U as Usuario
+    actor U as User
     participant CLI as sf down
-    participant H as Hosts (docker ps por SSH)
-    participant RD as Docker del host donde corre
+    participant H as Hosts (docker ps over SSH)
+    participant RD as Docker on the host where it runs
     participant D as sf daemon
     participant MUT as Mutagen
 
     U->>CLI: sf down
-    CLI->>H: buscar label softflow.project=X en todos los hosts
-    H-->>CLI: corre en <host>
+    CLI->>H: look up label softflow.project=X on all hosts
+    H-->>CLI: runs on <host>
     CLI->>RD: docker --context <host> compose -p X down
     RD-->>CLI: ok
-    CLI->>D: cerrar túneles de X
-    CLI->>MUT: pausar sesión de sync de X
-    CLI-->>U: "X detenido en <host>"
+    CLI->>D: close tunnels of X
+    CLI->>MUT: pause sync session of X
+    CLI-->>U: "X stopped on <host>"
 ```
 
-## Notas
+## Notes
 
-- La sync se **pausa**, no se termina: el próximo `sf up` en el mismo host arranca sin
-  volver a copiar todo. `sf sync prune` termina las sesiones pausadas.
-- Si el stack no aparece en ningún host, `sf down` corre `docker compose down` local por
-  compatibilidad y avisa.
+- The sync is **paused**, not terminated: the next `sf up` on the same host starts without
+  copying everything again. `sf sync prune` terminates paused sessions.
+- If the stack is not found on any host, `sf down` runs a local `docker compose down` for
+  compatibility and prints a warning.

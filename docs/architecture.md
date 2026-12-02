@@ -1,68 +1,68 @@
-# Arquitectura
+# Architecture
 
-## Problema
+## Problem
 
-Hay dos máquinas de desarrollo potentes (una PC Linux y una notebook Windows). Una se
-satura de contenedores mientras la otra está ociosa. Softflow reparte los stacks de
-`docker compose` entre ellas según los recursos libres, sin que el desarrollador cambie
-su forma de trabajar: el código se edita en un solo lugar y todo responde en `localhost`.
+There are two powerful development machines (a Linux host and a Windows host). One gets
+saturated with containers while the other sits idle. Softflow spreads the `docker compose`
+stacks across them based on free resources, without the developer changing how they work:
+code is edited in one place and everything responds on `localhost`.
 
-## Vista general
+## Overview
 
 ```mermaid
 flowchart LR
-    subgraph PC["PC Linux"]
+    subgraph ALPHA["alpha (local host)"]
         CLI1["sf (CLI)"]
         D1["sf daemon"]
         DK1["Docker Engine"]
-        SRC1["/home/franquillo/proyectos"]
+        SRC1["Projects directory"]
     end
-    subgraph NB["Notebook — WSL2 Ubuntu"]
+    subgraph BETA["beta (a Windows host, WSL2 Ubuntu)"]
         CLI2["sf (CLI)"]
         D2["sf daemon"]
         DK2["Docker Engine"]
-        SRC2["/home/franquillo/proyectos"]
+        SRC2["Projects directory"]
     end
     CLI1 -- "docker --context (SSH)" --> DK2
     CLI2 -- "docker --context (SSH)" --> DK1
     SRC1 <-- "Mutagen" --> SRC2
-    D1 -- "túnel SSH -L" --> DK2
-    D2 -- "túnel SSH -L" --> DK1
+    D1 -- "SSH tunnel -L" --> DK2
+    D2 -- "SSH tunnel -L" --> DK1
 ```
 
-Todas las máquinas son simétricas: cada una tiene `sf`, su Docker y el daemon. Cualquiera
-puede mandar trabajo a cualquiera.
+All hosts are symmetric: each one has `sf`, its own Docker and the daemon. Any host can
+send work to any other.
 
-## Componentes
+## Components
 
-| Componente | Responsabilidad |
+| Component | Responsibility |
 |---|---|
-| **Probe** (`sf probe`) | Devuelve en JSON CPU, RAM, disco y contenedores de la máquina local. Se invoca por SSH en cada host (sin agente residente). |
-| **Planner** (`core::placement`) | Con las métricas de cada host y las restricciones del compose, elige el host y arma un plan de pasos. Lógica pura. |
-| **Executor** (`adapters::docker`) | Ejecuta `docker compose` contra el host elegido usando `--context`. Etiqueta los contenedores con labels `softflow.*`. |
-| **Sync** (`adapters::mutagen`) | Crea, pausa y termina sesiones de Mutagen por proyecto, en la misma ruta en ambos hosts. |
-| **Tunnels** (`daemon`) | Mantiene reenvíos de puertos (`ssh -L`) desde `localhost` hacia los stacks remotos y los reconecta si se caen. |
-| **Config** (`config.rs`) | Lee `softflow.toml`: hosts, umbrales, proyectos fijados a un host. |
-| **MCP** (`sf mcp`, fase 7) | Servidor MCP por stdio para agentes de IA. Otro punto de entrada: usa el core y los adaptadores directamente (ADR 0011). |
+| **Probe** (`sf probe`) | Returns the local machine's CPU, RAM, disk and containers as JSON. Invoked over SSH on each host (no resident agent). |
+| **Planner** (`core::placement`) | Using each host's metrics and the compose constraints, picks the host and builds a list of steps. Pure logic. |
+| **Executor** (`adapters::docker`) | Runs `docker compose` against the chosen host using `--context`. Labels containers with `softflow.*` labels. |
+| **Sync** (`adapters::mutagen`) | Creates, pauses and terminates Mutagen sessions per project, at the same path on both hosts. |
+| **Tunnels** (`daemon`) | Keeps port forwards (`ssh -L`) from `localhost` to the remote stacks and reconnects them if they drop. |
+| **Config** (`config.rs`) | Reads `softflow.toml`: hosts, thresholds, projects pinned to a host. |
+| **MCP** (`sf mcp`, phase 7) | stdio MCP server for AI agents. Another entry point: uses the core and the adapters directly (ADR 0011). |
 
-Todo comando acepta `--json` con salida estable (incluye `schema_version`), pensado para
-agentes y scripts (ADR 0011).
+Every command accepts `--json` with stable output (including `schema_version`), intended
+for agents and scripts (ADR 0011).
 
-## Capas (hexagonal)
+## Layers (hexagonal)
 
 ```mermaid
 flowchart TB
-    subgraph Entradas
+    subgraph Entry points
         CLI["cli/ (clap)"]
         DAEMON["daemon/"]
         MCP["mcp/ (rmcp, stdio)"]
     end
-    subgraph Core["core/ — dominio puro"]
+    subgraph Core["core/ — pure domain"]
         MODEL["host, stack, plan"]
         PLACE["placement"]
-        PORTS["traits (puertos)"]
+        PORTS["traits (ports)"]
     end
-    subgraph Adaptadores
+    subgraph Adapters
         DOCKER["docker.rs"]
         SSH["ssh.rs"]
         MUT["mutagen.rs"]
@@ -71,63 +71,63 @@ flowchart TB
     CLI --> Core
     DAEMON --> Core
     MCP --> Core
-    DOCKER -. implementa .-> PORTS
-    SSH -. implementa .-> PORTS
-    MUT -. implementa .-> PORTS
-    MET -. implementa .-> PORTS
+    DOCKER -. implements .-> PORTS
+    SSH -. implements .-> PORTS
+    MUT -. implements .-> PORTS
+    MET -. implements .-> PORTS
 ```
 
-- `core/` es el crate `softflow-core`: no hace I/O ni conoce a los adaptadores. Define
-  traits (`HostProbe`, `ContainerRuntime`, `SyncEngine`, `TunnelManager`) y la lógica de
-  decisión. Solo puede depender de `serde` y `thiserror` (ADR 0010).
-- `adapters/` (en el crate `softflow`) implementan esos traits llamando a CLIs externos.
-- `cli/` y `daemon/` arman los adaptadores concretos y llaman al core.
+- `core/` is the `softflow-core` crate: it does no I/O and knows nothing about the adapters.
+  It defines traits (`HostProbe`, `ContainerRuntime`, `SyncEngine`, `TunnelManager`) and
+  the decision logic. It may only depend on `serde` and `thiserror` (ADR 0010).
+- `adapters/` (in the `softflow` crate) implement those traits by calling external CLIs.
+- `cli/` and `daemon/` wire up the concrete adapters and call the core.
 
-## Estructura de carpetas
+## Folder structure
 
 ```
 softflow/
 ├── Cargo.toml                 # workspace + [workspace.lints]
 ├── CLAUDE.md
 ├── README.md
-├── justfile                   # just check = todas las verificaciones
-├── lefthook.yml               # hooks de git
+├── justfile                   # just check = all checks
+├── lefthook.yml               # git hooks
 ├── clippy.toml  deny.toml  rustfmt.toml  _typos.toml
 ├── softflow.example.toml
 ├── docs/
 │   ├── index.md
 │   ├── architecture.md
 │   ├── plan.md
-│   ├── adr/      (index.md + NNNN-titulo.md)
-│   └── flows/    (index.md + nombre-del-flujo.md)
-├── scripts/                   # check-doc-indexes, check-core-deps, setup-notebook...
+│   ├── adr/      (index.md + NNNN-title.md)
+│   └── flows/    (index.md + flow-name.md)
+├── scripts/                   # check-doc-indexes, check-core-deps, setup-windows-host...
 └── crates/
-    ├── softflow-core/         # dominio puro (librería)
+    ├── softflow-core/         # pure domain (library)
     │   └── src/  lib.rs, host.rs, placement.rs, ports.rs
-    └── softflow/              # binario sf
+    └── softflow/              # `sf` binary
         └── src/  main.rs, config.rs, cli/, adapters/, daemon/, mcp/
-skills/softflow/SKILL.md       # skill para agentes (fase 2)
+skills/softflow/SKILL.md       # agent skill (phase 2)
 ```
 
-## Dependencias
+## Dependencies
 
-| Crate | Para qué |
+| Crate | Purpose |
 |---|---|
-| `clap` | Parseo del CLI |
-| `tokio` | Runtime async (daemon, procesos externos en paralelo) |
-| `serde`, `serde_json`, `toml` | Config y JSON de `probe` / `docker` |
-| `thiserror`, `anyhow` | Errores (tipados en core/adapters, `anyhow` en el borde) |
+| `clap` | CLI parsing |
+| `tokio` | Async runtime (daemon, external processes in parallel) |
+| `serde`, `serde_json`, `toml` | Config and JSON for `probe` / `docker` |
+| `thiserror`, `anyhow` | Errors (typed in core/adapters, `anyhow` at the edge) |
 | `tracing`, `tracing-subscriber` | Logs |
-| `sysinfo` | Métricas locales (CPU, RAM, disco) |
+| `sysinfo` | Local metrics (CPU, RAM, disk) |
 
-Docker, SSH y Mutagen se usan vía sus CLIs (ADR 0003).
+Docker, SSH and Mutagen are used through their CLIs (ADR 0003).
 
-## Límites conocidos
+## Known limits
 
-- **Los volúmenes con datos no se mueven solos.** Un stack se ubica al hacer `sf up` y se
-  queda ahí; mudarlo implica copiar volúmenes y es un comando explícito (`sf move`,
-  fase 6). Ver ADR 0005.
-- **Contenedores atados al host** (`network_mode: host`, `docker.sock`, GPU, `devices`)
-  no se mueven: el planner los fuerza al host local.
-- **Conflictos de sync:** se edita desde un solo lado; si hay conflicto, Mutagen gana con
-  la PC (`two-way-resolved`, alfa = PC).
+- **Volumes with data don't move on their own.** A stack is placed at `sf up` time and stays
+  there; moving it means copying volumes, and is an explicit command (`sf move`, phase 6).
+  See ADR 0005.
+- **Host-bound containers** (`network_mode: host`, `docker.sock`, GPU, `devices`) don't move:
+  the planner forces them to the local host.
+- **Sync conflicts:** edits are made on one side only; on conflict, Mutagen keeps alpha's
+  version (`two-way-resolved`, where alpha = the local host).

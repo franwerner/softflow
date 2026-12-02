@@ -1,25 +1,25 @@
-# 0007 — Túneles SSH gestionados por `sf daemon`
+# 0007 — SSH tunnels managed by `sf daemon`
 
-**Estado:** aceptado (2026-12-02)
+**Status:** Accepted (2026-12-02)
 
-## Contexto
+## Context
 
-Las apps y los `.env` apuntan a `localhost:<puerto>`. Si un stack corre en otro host, ese
-puerto existe allá, no acá. Editar los `.env` cada vez que un stack cambia de lugar es
-justo lo que Softflow quiere evitar.
+Apps and `.env` files point to `localhost:<port>`. If a stack runs on another host, that
+port exists there, not locally. Editing the `.env` files every time a stack changes
+location is exactly what Softflow wants to avoid.
 
-## Decisión
+## Decision
 
-- `sf daemon` corre en cada host como servicio de usuario (systemd `--user` en Linux).
-- Por cada puerto publicado de un stack remoto lanzado desde este host, mantiene un
-  `ssh -N -L 127.0.0.1:<p>:127.0.0.1:<p> <host>` (con `ExitOnForwardFailure` y
+- `sf daemon` runs on each host as a user service (systemd `--user` on Linux).
+- For each published port of a remote stack launched from the local host, it keeps an
+  `ssh -N -L 127.0.0.1:<p>:127.0.0.1:<p> <host>` running (with `ExitOnForwardFailure` and
   `ServerAliveInterval`).
-- Si el túnel muere, lo relanza con backoff. Cuando el stack baja, lo cierra.
-- `sf` se comunica con el daemon por un socket Unix en `$XDG_RUNTIME_DIR/softflow.sock`.
+- If a tunnel dies, it is restarted with backoff. When the stack stops, it is closed.
+- `sf` talks to the daemon through a Unix socket at `$XDG_RUNTIME_DIR/softflow.sock`.
 
-## Consecuencias
+## Consequences
 
-- `localhost:<puerto>` funciona igual sin importar dónde corre el stack.
-- Contenedores locales que llaman a `host.docker.internal:<p>` también llegan, porque
-  el túnel escucha en el host.
-- Si el puerto ya está ocupado localmente, el túnel falla y `sf up` lo informa.
+- `localhost:<port>` works the same no matter where the stack runs.
+- Local containers that call `host.docker.internal:<p>` also reach it, because the tunnel
+  listens on the host.
+- If the port is already in use locally, the tunnel fails and `sf up` reports it.

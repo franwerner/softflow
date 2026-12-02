@@ -1,38 +1,38 @@
-# Flujo: `sf ls`
+# Flow: `sf ls`
 
-## Objetivo
+## Goal
 
-Mostrar todos los stacks manejados por Softflow, en qué host corren y cómo acceder.
+Show all stacks managed by Softflow, the host each one runs on, and how to reach it.
 
-## Diagrama
+## Diagram
 
 ```mermaid
 sequenceDiagram
-    actor U as Usuario
+    actor U as User
     participant CLI as sf ls
     participant H1 as Host 1
     participant H2 as Host 2
     participant D as sf daemon (local)
 
     U->>CLI: sf ls
-    par en paralelo
+    par in parallel
         CLI->>H1: docker ps --filter label=softflow.managed=true --format json
-        H1-->>CLI: contenedores + labels + puertos
+        H1-->>CLI: containers + labels + ports
     and
         CLI->>H2: ssh ... docker ps --filter ... --format json
-        H2-->>CLI: contenedores + labels + puertos
+        H2-->>CLI: containers + labels + ports
     end
-    CLI->>D: estado de túneles
-    D-->>CLI: puertos con túnel activo
-    CLI->>CLI: agrupar por softflow.project
-    CLI-->>U: tabla: proyecto, host, servicios (up/total), puertos, túnel ok/caído
+    CLI->>D: tunnel status
+    D-->>CLI: ports with active tunnel
+    CLI->>CLI: group by softflow.project
+    CLI-->>U: table: project, host, services (up/total), ports, tunnel ok/down
 ```
 
-## Salida de ejemplo
+## Example output
 
 ```
-PROYECTO          HOST       SERVICIOS  PUERTOS                    TÚNEL
-fur272-supabase   notebook   8/8        52720, 52721, 52722        ok
-fur269-ui         pc         1/1        3000                       local
-consultor-ia      pc         2/2        55321                      local
+PROJECT           HOST       SERVICES   PORTS                      TUNNEL
+shop-supabase     beta       8/8        52720, 52721, 52722        ok
+shop-ui           alpha      1/1        3000                       local
+api               alpha      2/2        55321                      local
 ```

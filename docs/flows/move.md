@@ -1,38 +1,39 @@
-# Flujo: `sf move` (fase 6)
+# Flow: `sf move` (phase 6)
 
-## Objetivo
+## Goal
 
-Mudar un stack con datos de un host a otro de forma explícita (ADR 0005).
+Move a stack with data from one host to another, explicitly (ADR 0005).
 
 ```
-sf move fur272-supabase --to notebook
+sf move shop-supabase --to beta
 ```
 
-## Diagrama
+## Diagram
 
 ```mermaid
 sequenceDiagram
-    actor U as Usuario
+    actor U as User
     participant CLI as sf move
-    participant A as Host actual
-    participant B as Host destino
+    participant A as Current host
+    participant B as Target host
     participant D as sf daemon
 
     U->>CLI: sf move X --to B
     CLI->>A: docker compose -p X stop
-    CLI->>A: listar volúmenes nombrados de X
-    loop por cada volumen
+    CLI->>A: list named volumes of X
+    loop for each volume
         CLI->>A: docker run --rm -v vol:/data alpine tar c /data
-        A-->>B: stream por SSH
+        A-->>B: stream over SSH
         CLI->>B: docker volume create + tar x
     end
-    CLI->>B: sync de código (si hace falta) + compose up
-    CLI->>D: mover túneles al nuevo host
-    CLI->>A: docker compose -p X down (sin -v)
-    CLI-->>U: "X movido a B; volúmenes originales conservados en A"
+    CLI->>B: code sync (if needed) + compose up
+    CLI->>D: move tunnels to the new host
+    CLI->>A: docker compose -p X down (without -v)
+    CLI-->>U: "X moved to B; original volumes kept on A"
 ```
 
-## Seguridad
+## Safety
 
-- Los volúmenes originales **no se borran**. Se limpian aparte con `sf move --cleanup`.
-- Si falla la copia de un volumen, se vuelve a levantar en A y no se toca B.
+- Original volumes are **not deleted**. They are cleaned up separately with
+  `sf move --cleanup`.
+- If copying a volume fails, the stack is brought back up on A and B is left untouched.
