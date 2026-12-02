@@ -36,8 +36,9 @@ En desarrollo. Ver [`docs/plan.md`](docs/plan.md) para las fases.
 ## Desarrollo
 
 ```sh
-cargo build
-cargo test
-cargo clippy --all-targets -- -D warnings
-cargo fmt
+just check     # fmt, clippy, tests, cargo-deny, typos y chequeos de arquitectura/docs
+just run hosts # cargo run -p softflow -- hosts
 ```
+
+Herramientas (con `mise`): `rust`, `just`, `typos`, `lefthook`, `cargo-deny`.
+Después de clonar: `lefthook install`.

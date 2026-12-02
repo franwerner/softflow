@@ -1,6 +1,7 @@
 # 0002 — Arquitectura hexagonal en un solo crate
 
-**Estado:** aceptado (2026-12-02)
+**Estado:** reemplazado por [0010](0010-workspace-with-core-crate.md) (2026-12-02). La
+parte hexagonal sigue vigente; cambia "un solo crate" por un workspace.
 
 ## Contexto
 

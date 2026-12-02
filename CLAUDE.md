@@ -25,28 +25,30 @@ una sección nueva.
 
 ## Arquitectura en una línea
 
-Hexagonal en un solo crate: `src/core/` es dominio puro (sin I/O, testeable sin Docker);
-`src/adapters/` habla con el mundo (docker, ssh, mutagen, métricas) llamando a sus CLIs;
-`src/cli/` y `src/daemon/` son los puntos de entrada. Detalle en
+Hexagonal en un workspace: `crates/softflow-core` es dominio puro (sin I/O, testeable sin
+Docker); `crates/softflow` es el binario `sf` con `adapters/` (docker, ssh, mutagen,
+métricas, llamando a sus CLIs), `cli/` y `daemon/`. Detalle en
 [`docs/architecture.md`](docs/architecture.md).
 
-Reglas:
+Reglas (las verifica `just check`, ver ADR 0010):
 
-- `core/` **no** importa nada de `adapters/`, `cli/` ni `daemon/`, ni hace I/O.
-- Los adaptadores implementan traits definidos en `core/` (puertos).
+- `softflow-core` solo depende de `serde` y `thiserror`. No agregues otra dependencia
+  sin actualizar `scripts/check-core-deps.sh` y escribir un ADR.
+- `softflow-core` no hace I/O: nada de `std::fs`, `std::process`, `std::net` ni `tokio`.
+- Los adaptadores implementan traits definidos en `softflow-core::ports`.
 - Docker, SSH y Mutagen se usan **llamando a sus CLIs**, no con librerías
-  (ver ADR 0003).
+  (ver ADR 0003). Siempre con `tokio::process::Command`.
 
 ## Comandos
 
 ```sh
-cargo build
-cargo test
-cargo clippy --all-targets -- -D warnings
-cargo fmt --check
+just check     # todo: fmt, clippy, tests, cargo-deny, typos, índices de docs, deps del core
+just fmt       # formatear
+just run hosts # cargo run -p softflow -- hosts
 ```
 
-Correr todo antes de cada commit. Rust se instaló con `mise` (`mise use -g rust@stable`).
+`just check` tiene que pasar antes de cada commit (lefthook lo corre en pre-commit).
+Herramientas instaladas con `mise`: `rust`, `just`, `typos`, `lefthook`, `cargo-deny`.
 
 ## Convenciones
 

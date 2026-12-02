@@ -29,8 +29,12 @@ disco y puntaje; un host caído aparece como "no disponible" sin romper el coman
 - `sf ls` leyendo labels de todos los hosts (ADR 0004).
 - `sf down` encontrando el host por label.
 
+- `--json` en `up`, `down` y `ls` (ADR 0011).
+- Skill `skills/softflow/SKILL.md` para Claude Code.
+
 **Terminado cuando:** un Supabase de un worktree se levanta en la notebook con
-`sf up --on notebook`, aparece en `sf ls` y `sf down` lo baja.
+`sf up --on notebook`, aparece en `sf ls` y `sf down` lo baja, y un agente con el skill
+puede hacer lo mismo leyendo el JSON.
 
 ## Fase 3 — Túneles (`sf daemon`)
 
@@ -67,6 +71,16 @@ tiene poca RAM, y deja local uno con `network_mode: host`.
 
 **Terminado cuando:** un Supabase con datos se muda de host sin perder la base.
 
+## Fase 7 — `sf mcp` para agentes
+
+- Servidor MCP por stdio con `rmcp` (ADR 0011).
+- Tools: `sf_hosts`, `sf_ls`, `sf_up`, `sf_down`, `sf_logs`, con los mismos esquemas JSON
+  del CLI.
+- Instrucciones para registrarlo en Claude Code (`claude mcp add softflow -- sf mcp`).
+
+**Terminado cuando:** un agente sin acceso a shell levanta y baja un stack usando solo las
+tools MCP.
+
 ## Estimación
 
 | Fases | Líneas de Rust aprox. |
@@ -74,3 +88,4 @@ tiene poca RAM, y deja local uno con `network_mode: host`.
 | 1–2 (MVP) | ~1.500 |
 | 3–5 (uso diario) | ~3.500–4.500 |
 | 6 (completo) | ~6.000–8.000 |
+| 7 (MCP) | +500–800 |

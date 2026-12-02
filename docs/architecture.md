@@ -43,6 +43,10 @@ puede mandar trabajo a cualquiera.
 | **Sync** (`adapters::mutagen`) | Crea, pausa y termina sesiones de Mutagen por proyecto, en la misma ruta en ambos hosts. |
 | **Tunnels** (`daemon`) | Mantiene reenvíos de puertos (`ssh -L`) desde `localhost` hacia los stacks remotos y los reconecta si se caen. |
 | **Config** (`config.rs`) | Lee `softflow.toml`: hosts, umbrales, proyectos fijados a un host. |
+| **MCP** (`sf mcp`, fase 7) | Servidor MCP por stdio para agentes de IA. Otro punto de entrada: usa el core y los adaptadores directamente (ADR 0011). |
+
+Todo comando acepta `--json` con salida estable (incluye `schema_version`), pensado para
+agentes y scripts (ADR 0011).
 
 ## Capas (hexagonal)
 
@@ -51,6 +55,7 @@ flowchart TB
     subgraph Entradas
         CLI["cli/ (clap)"]
         DAEMON["daemon/"]
+        MCP["mcp/ (rmcp, stdio)"]
     end
     subgraph Core["core/ — dominio puro"]
         MODEL["host, stack, plan"]
@@ -65,24 +70,29 @@ flowchart TB
     end
     CLI --> Core
     DAEMON --> Core
+    MCP --> Core
     DOCKER -. implementa .-> PORTS
     SSH -. implementa .-> PORTS
     MUT -. implementa .-> PORTS
     MET -. implementa .-> PORTS
 ```
 
-- `core/` no hace I/O ni conoce a los adaptadores. Define traits (`HostProbe`,
-  `ContainerRuntime`, `SyncEngine`, `TunnelManager`) y la lógica de decisión.
-- `adapters/` implementan esos traits llamando a CLIs externos.
+- `core/` es el crate `softflow-core`: no hace I/O ni conoce a los adaptadores. Define
+  traits (`HostProbe`, `ContainerRuntime`, `SyncEngine`, `TunnelManager`) y la lógica de
+  decisión. Solo puede depender de `serde` y `thiserror` (ADR 0010).
+- `adapters/` (en el crate `softflow`) implementan esos traits llamando a CLIs externos.
 - `cli/` y `daemon/` arman los adaptadores concretos y llaman al core.
 
 ## Estructura de carpetas
 
 ```
 softflow/
-├── Cargo.toml
+├── Cargo.toml                 # workspace + [workspace.lints]
 ├── CLAUDE.md
 ├── README.md
+├── justfile                   # just check = todas las verificaciones
+├── lefthook.yml               # hooks de git
+├── clippy.toml  deny.toml  rustfmt.toml  _typos.toml
 ├── softflow.example.toml
 ├── docs/
 │   ├── index.md
@@ -90,15 +100,13 @@ softflow/
 │   ├── plan.md
 │   ├── adr/      (index.md + NNNN-titulo.md)
 │   └── flows/    (index.md + nombre-del-flujo.md)
-├── scripts/
-├── src/
-│   ├── main.rs
-│   ├── config.rs
-│   ├── cli/
-│   ├── core/
-│   ├── adapters/
-│   └── daemon/
-└── tests/
+├── scripts/                   # check-doc-indexes, check-core-deps, setup-notebook...
+└── crates/
+    ├── softflow-core/         # dominio puro (librería)
+    │   └── src/  lib.rs, host.rs, placement.rs, ports.rs
+    └── softflow/              # binario sf
+        └── src/  main.rs, config.rs, cli/, adapters/, daemon/, mcp/
+skills/softflow/SKILL.md       # skill para agentes (fase 2)
 ```
 
 ## Dependencias
