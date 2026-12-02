@@ -1,0 +1,12 @@
+/target
+**/*.rs.bk
+*.pdb
+
+# config local (la de ejemplo sí se versiona)
+softflow.toml
+
+# editores / SO
+.idea/
+.vscode/
+*.swp
+.DS_Store
