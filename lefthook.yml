@@ -1,0 +1,10 @@
+# Hooks de git. Instalar una vez con: lefthook install
+pre-commit:
+  commands:
+    check:
+      run: just check
+
+commit-msg:
+  commands:
+    conventional:
+      run: scripts/check-commit-msg.sh {1}

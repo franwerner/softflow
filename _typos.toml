@@ -1,0 +1,38 @@
+# typos: corrector de errores de tipeo en código y documentación.
+# La documentación está en español; si typos marca una palabra española válida,
+# agregala abajo como `palabra = "palabra"` (en minúscula cubre todas las variantes).
+
+[files]
+extend-exclude = ["target/", "Cargo.lock"]
+
+[default.extend-words]
+aceptable = "aceptable"
+accesible = "accesible"
+aprox = "aprox"
+argumentos = "argumentos"
+calcular = "calcular"
+cliente = "cliente"
+comando = "comando"
+comandos = "comandos"
+componente = "componente"
+componentes = "componentes"
+conflictos = "conflictos"
+contextos = "contextos"
+conveniente = "conveniente"
+decisiones = "decisiones"
+dependencias = "dependencias"
+diagrama = "diagrama"
+diagramas = "diagramas"
+fase = "fase"
+fases = "fases"
+funcional = "funcional"
+hace = "hace"
+implementaciones = "implementaciones"
+inicial = "inicial"
+interactivo = "interactivo"
+normales = "normales"
+originales = "originales"
+requiere = "requiere"
+responde = "responde"
+varios = "varios"
+versiones = "versiones"

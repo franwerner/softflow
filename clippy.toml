@@ -1,0 +1,8 @@
+# Config de clippy para todo el workspace. Los niveles de lints están en Cargo.toml.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+
+disallowed-methods = [
+    { path = "std::process::Command::new", reason = "usar tokio::process::Command (ADR 0003)" },
+    { path = "std::thread::sleep", reason = "bloquea el runtime: usar tokio::time::sleep" },
+]
