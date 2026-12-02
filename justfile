@@ -17,6 +17,10 @@ clippy:
 test:
     cargo test --workspace --quiet
 
+# Integration tests that start real containers (need a running Docker engine).
+test-docker:
+    cargo test --quiet -p softflow --test cli -- --ignored
+
 # Licenses, vulnerabilities and banned or duplicated dependencies.
 deny:
     cargo deny --log-level error check
