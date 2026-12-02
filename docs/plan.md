@@ -10,7 +10,8 @@ Phases in order. Each one ends with something usable and its "done" criteria.
 | 1 | Done. |
 | 2 | Done: a stack started with `sf up --on <remote>`, listed by `sf ls` and stopped with `sf down`. The agent skill exists. |
 | 3 | Done: `sf daemon` (systemd user service via `sf daemon install`) reconciles `ssh -L` tunnels; verified with a stack on a remote host answering on `localhost`, reconnection and port-in-use reporting. |
-| 4–7 | Not started. |
+| 4 | Done: `sf up` syncs the project folder with Mutagen before starting a remote stack, `sf down` pauses it, `sf sync ls`/`prune`; verified with a nodemon server on a remote host reloading ~150 ms after each edit on the origin. |
+| 5–7 | Not started. |
 
 ## Phase 0 — Prepare the Windows host
 

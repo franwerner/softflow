@@ -33,7 +33,8 @@ Under development. See [`docs/plan.md`](docs/plan.md) for the phases.
 ## Requirements
 
 - Stable Rust (to build)
-- On each host: Docker Engine with `docker compose`, an SSH server, and Mutagen
+- On each host: Docker Engine with `docker compose` and an SSH server
+- On the hosts you run `sf up` from: Mutagen (it installs its own agent on the others)
 - Passwordless SSH access between hosts. `sf` runs `ssh` non-interactively, so a key with a
   passphrase must be loaded in `ssh-agent` (with `SSH_AUTH_SOCK` set)
 - Windows hosts: WSL2, prepared with `scripts/setup-windows-host.ps1`

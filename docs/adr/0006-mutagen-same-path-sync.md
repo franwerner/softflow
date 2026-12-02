@@ -16,8 +16,12 @@ events, or require changing every compose file.
   on **every** host).
 - Before starting a remote stack, Softflow ensures a Mutagen session
   (`two-way-resolved`, alpha = the origin host) for the project folder.
+- The synced root is the compose project directory; bind mounts outside it are reported,
+  not synced.
 - These are excluded from the sync: `node_modules`, `.next`, `dist`, `target`, `.turbo`,
   `.venv`. Each host installs its own dependencies.
+- `sf down` pauses the session instead of removing it, so the next `sf up` to the same host
+  only sends what changed; `sf sync prune` removes the leftovers.
 
 ## Consequences
 
@@ -26,3 +30,6 @@ events, or require changing every compose file.
 - The first sync of a large project takes a while; afterwards only changes travel.
 - Requires Mutagen installed on the origin host (the remote agent is installed by Mutagen
   over SSH).
+- Mutagen replaces files by renaming a new copy over them: watchers that do not follow
+  renames (`node --watch`) miss edits after the first one; chokidar/watchpack-based ones
+  (Vite, Next.js, nodemon) do not.

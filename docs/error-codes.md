@@ -25,4 +25,6 @@ code `2` and are not JSON.
 | `hosts_unreachable` | The stack was not found, and some hosts could not be queried. | Check `sf hosts`; the stack may be on an unreachable host. |
 | `docker_unavailable` | The Docker CLI could not run or did not answer in time (local or through a context). | Check that Docker is running and the Docker context of the host exists. |
 | `docker_failed` | A Docker or Compose command failed (e.g. `compose up`). | Read the Docker output on stderr; the message names the command. |
+| `sync_unavailable` | The stack needs its code synced to another host, but `mutagen` is not installed on this host. | Install Mutagen, or pass `--no-sync` if the files are already there. |
+| `sync_failed` | A Mutagen command failed or the first sync did not finish (e.g. the host dropped). | Read the message (Mutagen's last line) and check `sf sync ls`. |
 | `internal` | Anything else. | Report it with the message. |

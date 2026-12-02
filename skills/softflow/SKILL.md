@@ -24,6 +24,8 @@ machine reached over SSH) and tracks them with `softflow.*` Docker labels. Alway
 | `sf ls --json` | Stacks managed by softflow: project, host, running/total services, ports, origin. |
 | `sf up --json [--on <host>] [-f file] [-p name] [-- <compose up args>]` | Starts the compose project of the **current directory** on `<host>` (default: local). |
 | `sf down --json [project] [-- <compose down args>]` | Stops a stack wherever it runs. Without `project`, uses the current directory's. |
+| `sf sync ls --json` | Code sync sessions (Mutagen) of remote stacks: project, host, root, state. |
+| `sf sync prune --json` | Removes paused sync sessions whose stack no longer exists. |
 | `sf probe --json` | Metrics of the local machine only. |
 | `sf daemon install --json` | Installs and starts the daemon that forwards ports of remote stacks to `localhost` (systemd user service). Needed once per machine. |
 
@@ -33,9 +35,11 @@ Run `sf up` from the project directory (where the compose file is). Host names c
 ## Reading the JSON
 
 - Success: exit code `0` and a JSON object on stdout.
-  - `sf up` → `{ "schema_version", "project", "host", "ports": [..], "tunnels": [{ "port", "host", "project", "state", "reason" }], "warnings": [..] }`
-    — `state` is `active`, `starting` or `failed`; an active tunnel means `localhost:<port>` reaches the stack.
-  - `sf down` → `{ "schema_version", "project", "hosts": [..] }`
+  - `sf up` → `{ "schema_version", "project", "host", "ports": [..], "sync": { "session", "root", "state" } | null, "tunnels": [{ "port", "host", "project", "state", "reason" }], "warnings": [..] }`
+    — tunnel `state` is `active`, `starting` or `failed`; an active tunnel means `localhost:<port>` reaches the stack.
+    `sync` is set when the project folder was synced to a remote host.
+  - `sf down` → `{ "schema_version", "project", "hosts": [..], "paused_syncs": [..] }`
+  - `sf sync ls` → `{ "schema_version", "sessions": [{ "name", "project", "host", "root", "state", "last_error" }] }`
   - `sf ls` → `{ "schema_version", "stacks": [{ "project", "host", "running", "total", "ports", "origin", "path", "tunnel" }], "errors": [{ "host", "reason" }] }`
     — `tunnel` is `active`, `starting`, `failed`, `missing`, `no_daemon`, or `null` for stacks that do not need one.
   - `sf hosts` → `{ "schema_version", "hosts": [{ "status": "available", "name", "score", "metrics" } | { "status": "unavailable", "name", "reason" }] }`
@@ -53,6 +57,8 @@ Run `sf up` from the project directory (where the compose file is). Host names c
   | `hosts_unreachable` | Some host is down; check `sf hosts`. |
   | `docker_unavailable` | Docker or the host's Docker context is not reachable. |
   | `docker_failed` | Read Docker's output on stderr and report it. |
+  | `sync_unavailable` | Mutagen is missing on this host; tell the user to install it. |
+  | `sync_failed` | Code sync failed; report the message and `sf sync ls`. |
   | `config_invalid`, `config_unreadable` | The user's `softflow.toml` needs fixing. |
   | `internal` | Unexpected; report the message. |
 - Docker's own progress output goes to stderr; ignore it unless the command failed.
@@ -69,5 +75,8 @@ Run `sf up` from the project directory (where the compose file is). Host names c
 - A stack on a remote host answers on `localhost:<port>` only while its tunnel is `active`.
   If `sf ls` says `no_daemon`, run `sf daemon install`. If a tunnel is `failed` because the
   local port is in use, tell the user which port and process conflict.
-- Current limitation (until phase 4): code is not synced automatically, so bind mounts on a
-  remote host need the same files at the same path.
+- On a remote host, `sf up` syncs the project folder first (the first time can take a
+  while on a large project). Edit files on the local host only: the local copy wins
+  conflicts. Bind mounts outside the project folder are not synced (`sf up` warns).
+- Hot reload on a remote host needs a watcher that follows file renames (Vite, Next.js,
+  nodemon); `node --watch` reloads only once.
