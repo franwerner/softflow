@@ -3,22 +3,26 @@
 use serde::Serialize;
 use softflow_core::SCHEMA_VERSION;
 
+use crate::error::code_of;
+
 /// Prints a value as JSON on stdout.
 pub fn print_json<T: Serialize>(value: &T) -> anyhow::Result<()> {
     println!("{}", serde_json::to_string_pretty(value)?);
     Ok(())
 }
 
-/// Prints an error: as JSON on stdout (so the agent can parse it) or as text on stderr.
+/// Prints an error with its stable code: as JSON on stdout (so the agent can parse it) or
+/// as text on stderr.
 pub fn print_error(json: bool, err: &anyhow::Error) {
+    let code = code_of(err);
     if json {
         let body = serde_json::json!({
             "schema_version": SCHEMA_VERSION,
-            "error": { "code": "error", "message": format!("{err:#}") },
+            "error": { "code": code, "message": format!("{err:#}") },
         });
         println!("{body}");
     } else {
-        eprintln!("error: {err:#}");
+        eprintln!("error ({code}): {err:#}");
     }
 }
 

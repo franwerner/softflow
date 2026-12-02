@@ -4,15 +4,17 @@
 
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, bail};
+use anyhow::Context;
 use serde::Serialize;
 use softflow_core::SCHEMA_VERSION;
+use softflow_core::error::ErrorCode;
 use softflow_core::stack::stack_labels;
 
 use super::ls;
 use super::output::print_json;
 use crate::adapters::compose::{ComposeInvocation, discover_files};
 use crate::config::Config;
+use crate::error::fail;
 
 #[derive(Debug, clap::Args)]
 pub struct UpArgs {
@@ -64,12 +66,15 @@ pub async fn run(json: bool, config_path: Option<&Path>, args: &UpArgs) -> anyho
         let constraints = project.host_constraints();
         if !constraints.is_empty() && !args.force {
             let reasons: Vec<String> = constraints.iter().map(ToString::to_string).collect();
-            bail!(
-                "{} is tied to the local host ({}); pass --force to start it on {} anyway",
-                project.name,
-                reasons.join("; "),
-                target.name
-            );
+            return Err(fail(
+                ErrorCode::HostTied,
+                format!(
+                    "{} is tied to the local host ({}); pass --force to start it on {} anyway",
+                    project.name,
+                    reasons.join("; "),
+                    target.name
+                ),
+            ));
         }
         if !project.bind_mounts().is_empty() {
             warnings.push(format!(
@@ -92,12 +97,13 @@ pub async fn run(json: bool, config_path: Option<&Path>, args: &UpArgs) -> anyho
         .iter()
         .find(|stack| stack.project == project.name && stack.host != target.name)
     {
-        bail!(
-            "{} is already running on {}; stop it first with `sf down {}`",
-            project.name,
-            running.host,
-            project.name
-        );
+        return Err(fail(
+            ErrorCode::AlreadyRunning,
+            format!(
+                "{} is already running on {}; stop it first with `sf down {}`",
+                project.name, running.host, project.name
+            ),
+        ));
     }
 
     let labels = stack_labels(&project.name, &local.name, &dir.display().to_string());

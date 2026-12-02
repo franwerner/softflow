@@ -2,14 +2,16 @@
 
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, bail};
+use anyhow::Context;
 use serde::Serialize;
 use softflow_core::SCHEMA_VERSION;
+use softflow_core::error::ErrorCode;
 
 use super::ls;
 use super::output::print_json;
 use crate::adapters::compose::{self, ComposeInvocation, discover_files};
 use crate::config::Config;
+use crate::error::fail;
 
 #[derive(Debug, clap::Args)]
 pub struct DownArgs {
@@ -49,12 +51,18 @@ pub async fn run(json: bool, config_path: Option<&Path>, args: &DownArgs) -> any
             .map(|error| format!("{} ({})", error.host, error.reason))
             .collect();
         if unreachable.is_empty() {
-            bail!("there is no softflow stack named {project}");
+            return Err(fail(
+                ErrorCode::StackNotFound,
+                format!("there is no softflow stack named {project}; `sf ls` lists them"),
+            ));
         }
-        bail!(
-            "{project} not found; these hosts could not be queried: {}",
-            unreachable.join(", ")
-        );
+        return Err(fail(
+            ErrorCode::HostsUnreachable,
+            format!(
+                "{project} not found; these hosts could not be queried: {}",
+                unreachable.join(", ")
+            ),
+        ));
     }
 
     for host_name in &hosts {

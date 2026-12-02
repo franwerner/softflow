@@ -37,7 +37,21 @@ Run `sf up` from the project directory (where the compose file is). Host names c
   - `sf ls` → `{ "schema_version", "stacks": [{ "project", "host", "running", "total", "ports", "origin", "path" }], "errors": [{ "host", "reason" }] }`
   - `sf hosts` → `{ "schema_version", "hosts": [{ "status": "available", "name", "score", "metrics" } | { "status": "unavailable", "name", "reason" }] }`
 - Failure: exit code `1` and `{ "schema_version", "error": { "code", "message" } }` on stdout.
-  The message explains what failed and usually what to do next; relay it to the user.
+  Branch on `code`, not on the message text:
+
+  | `code` | What to do |
+  |---|---|
+  | `already_running` | Ask whether to move it: `sf down <project>`, then `sf up --on <host>`. |
+  | `host_tied` | Start it on the local host; use `--force` only if the user insists. |
+  | `unknown_host` | Pick a host from `sf hosts`. |
+  | `no_compose_file` | `cd` into the project directory or pass `-f <file>`. |
+  | `compose_invalid` | The compose file is broken; show the message to the user. |
+  | `stack_not_found` | Check the name with `sf ls`. |
+  | `hosts_unreachable` | Some host is down; check `sf hosts`. |
+  | `docker_unavailable` | Docker or the host's Docker context is not reachable. |
+  | `docker_failed` | Read Docker's output on stderr and report it. |
+  | `config_invalid`, `config_unreadable` | The user's `softflow.toml` needs fixing. |
+  | `internal` | Unexpected; report the message. |
 - Docker's own progress output goes to stderr; ignore it unless the command failed.
 
 ## Rules

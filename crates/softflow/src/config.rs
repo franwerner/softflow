@@ -4,11 +4,13 @@ use std::collections::HashSet;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, bail};
+use anyhow::bail;
 use serde::Deserialize;
+use softflow_core::error::ErrorCode;
 use softflow_core::placement::PlacementPolicy;
 
 use crate::adapters::docker::DockerTarget;
+use crate::error::fail;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -64,14 +66,20 @@ impl Config {
             None => (default_path(), false),
         };
         match std::fs::read_to_string(&path) {
-            Ok(text) => {
-                Self::parse(&text).with_context(|| format!("invalid config in {}", path.display()))
-            }
+            Ok(text) => Self::parse(&text).map_err(|err| {
+                fail(
+                    ErrorCode::ConfigInvalid,
+                    format!("invalid config in {}: {err:#}", path.display()),
+                )
+            }),
             Err(err) if !required && err.kind() == ErrorKind::NotFound => {
                 tracing::debug!(path = %path.display(), "no config file: using the local host only");
                 Ok(Self::local_only())
             }
-            Err(err) => Err(err).with_context(|| format!("cannot read {}", path.display())),
+            Err(err) => Err(fail(
+                ErrorCode::ConfigUnreadable,
+                format!("cannot read {}: {err}", path.display()),
+            )),
         }
     }
 
@@ -90,9 +98,12 @@ impl Config {
             .find(|host| host.name == name)
             .ok_or_else(|| {
                 let known: Vec<&str> = self.hosts.iter().map(|host| host.name.as_str()).collect();
-                anyhow::anyhow!(
-                    "no host named `{name}` in the config (hosts: {})",
-                    known.join(", ")
+                fail(
+                    ErrorCode::UnknownHost,
+                    format!(
+                        "no host named `{name}` in the config (hosts: {})",
+                        known.join(", ")
+                    ),
                 )
             })
     }

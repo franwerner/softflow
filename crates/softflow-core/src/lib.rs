@@ -5,6 +5,7 @@
 #![deny(clippy::print_stdout, clippy::print_stderr)]
 
 pub mod compose;
+pub mod error;
 pub mod host;
 pub mod placement;
 pub mod ports;

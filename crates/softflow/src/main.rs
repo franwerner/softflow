@@ -3,6 +3,7 @@
 mod adapters;
 mod cli;
 mod config;
+mod error;
 
 use std::process::ExitCode;
 
