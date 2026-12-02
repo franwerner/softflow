@@ -31,7 +31,10 @@ Under development. See [`docs/plan.md`](docs/plan.md) for the phases.
 
 - Stable Rust (to build)
 - On each host: Docker Engine with `docker compose`, an SSH server, and Mutagen
-- Passwordless SSH access between hosts
+- Passwordless SSH access between hosts. `sf` runs `ssh` non-interactively, so a key with a
+  passphrase must be loaded in `ssh-agent` (with `SSH_AUTH_SOCK` set)
+- Windows hosts: WSL2, prepared with `scripts/setup-windows-host.ps1`
+  (see `docs/flows/setup-windows-host.md`)
 
 ## Development
 
