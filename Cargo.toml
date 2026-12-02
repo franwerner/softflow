@@ -9,7 +9,7 @@ rust-version = "1.85"
 license = "MIT"
 publish = false
 
-# Lints compartidos por todos los crates (cada crate tiene `[lints] workspace = true`).
+# Lints shared by all crates (each crate has `[lints] workspace = true`).
 [workspace.lints.rust]
 unsafe_code = "forbid"
 missing_debug_implementations = "warn"

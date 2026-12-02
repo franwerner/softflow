@@ -1,13 +1,13 @@
-//! Puertos (arquitectura hexagonal): lo que el dominio necesita del mundo exterior.
+//! Ports (hexagonal architecture): what the domain needs from the outside world.
 //!
-//! Las implementaciones viven en `crates/softflow/src/adapters/`.
+//! Implementations live in `crates/softflow/src/adapters/`.
 
 use std::error::Error;
 use std::future::Future;
 
 use crate::host::HostMetrics;
 
-/// Obtiene las métricas de un host, local o remoto (ADR 0009).
+/// Gets the metrics of a host, local or remote (ADR 0009).
 pub trait HostProbe {
     type Error: Error + Send + Sync + 'static;
 

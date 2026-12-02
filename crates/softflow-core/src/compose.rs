@@ -1,14 +1,14 @@
-//! Modelo de un proyecto de compose (salida de `docker compose config --format json`) y lo
-//! que Softflow necesita saber de él: puertos, bind mounts y restricciones de host.
+//! Model of a compose project (output of `docker compose config --format json`) and what
+//! Softflow needs to know about it: ports, bind mounts and host constraints.
 //!
-//! Ver flujo `up.md` (reglas de ubicación).
+//! See flow `up.md` (placement rules).
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use serde::{Deserialize, Serialize};
 
-/// Proyecto de compose ya resuelto por `docker compose config`.
+/// Compose project already resolved by `docker compose config`.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct ComposeProject {
     pub name: String,
@@ -36,7 +36,7 @@ pub struct ComposePort {
     pub host_ip: Option<String>,
 }
 
-/// Compose devuelve `published` como texto en versiones nuevas y como número en viejas.
+/// Compose returns `published` as text in newer versions and as a number in older ones.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(untagged)]
 pub enum PortNumber {
@@ -45,7 +45,7 @@ pub enum PortNumber {
 }
 
 impl PortNumber {
-    /// Puerto publicado; `None` si es un rango o no es numérico.
+    /// Published port; `None` if it is a range or not numeric.
     #[must_use]
     pub fn as_u16(&self) -> Option<u16> {
         match self {
@@ -85,7 +85,7 @@ pub struct DeviceRequest {
     pub capabilities: Vec<String>,
 }
 
-/// Motivo por el que un servicio no puede correr en otro host.
+/// Reason why a service cannot run on another host.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum HostConstraint {
@@ -106,14 +106,14 @@ impl std::fmt::Display for HostConstraint {
     }
 }
 
-/// Puerto publicado en el host por un servicio.
+/// Port published on the host by a service.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 pub struct PublishedPort {
     pub service: String,
     pub port: u16,
 }
 
-/// Bind mount de una carpeta del host dentro de un servicio.
+/// Bind mount of a host folder inside a service.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct BindMount {
     pub service: String,
@@ -121,7 +121,7 @@ pub struct BindMount {
 }
 
 impl ComposeProject {
-    /// Restricciones que atan el proyecto al host donde se lanza.
+    /// Constraints that tie the project to the host where it is launched.
     #[must_use]
     pub fn host_constraints(&self) -> Vec<HostConstraint> {
         let mut constraints = Vec::new();
@@ -157,7 +157,7 @@ impl ComposeProject {
         constraints
     }
 
-    /// Puertos publicados, ordenados y sin repetir.
+    /// Published ports, sorted and without duplicates.
     #[must_use]
     pub fn published_ports(&self) -> Vec<PublishedPort> {
         let mut ports: Vec<PublishedPort> = self
@@ -180,7 +180,7 @@ impl ComposeProject {
         ports
     }
 
-    /// Bind mounts de carpetas del host (excluye el socket de Docker).
+    /// Bind mounts of host folders (excludes the Docker socket).
     #[must_use]
     pub fn bind_mounts(&self) -> Vec<BindMount> {
         self.services
@@ -197,7 +197,7 @@ impl ComposeProject {
             .collect()
     }
 
-    /// YAML de un override de compose que agrega `labels` a todos los servicios.
+    /// Compose override YAML that adds `labels` to all services.
     #[must_use]
     pub fn labels_override(&self, labels: &BTreeMap<String, String>) -> String {
         let mut yaml = String::from("services:\n");

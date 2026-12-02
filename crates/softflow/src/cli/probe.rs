@@ -1,4 +1,4 @@
-//! `sf probe`: métricas de la máquina local (flujo `probe-and-hosts.md`).
+//! `sf probe`: metrics of the local machine (flow `probe-and-hosts.md`).
 
 use softflow_core::ports::HostProbe;
 

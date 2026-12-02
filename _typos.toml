@@ -1,6 +1,7 @@
-# typos: corrector de errores de tipeo en código y documentación.
-# La documentación está en español; si typos marca una palabra española válida,
-# agregala abajo como `palabra = "palabra"` (en minúscula cubre todas las variantes).
+# typos: spell checker for code and documentation.
+# Docs and comments are in English, but CLI messages shown to users are in Spanish.
+# If typos flags a valid Spanish word, add it below as `palabra = "palabra"`
+# (lowercase covers all variants).
 
 [files]
 extend-exclude = ["target/", "Cargo.lock"]

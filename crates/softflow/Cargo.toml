@@ -1,6 +1,6 @@
 [package]
 name = "softflow"
-description = "Reparte stacks de docker compose entre tus máquinas de desarrollo."
+description = "Distributes docker compose stacks across your development machines."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

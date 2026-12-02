@@ -1,5 +1,5 @@
-//! Stacks manejados por Softflow: etiquetas `softflow.*` y reconstrucción del estado a
-//! partir de los contenedores (ADR 0004).
+//! Stacks managed by Softflow: `softflow.*` labels and rebuilding the state from the
+//! containers (ADR 0004).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -10,7 +10,7 @@ pub const LABEL_PROJECT: &str = "softflow.project";
 pub const LABEL_ORIGIN: &str = "softflow.origin";
 pub const LABEL_PATH: &str = "softflow.path";
 
-/// Etiquetas que se agregan a todos los servicios al hacer `sf up`.
+/// Labels added to all services when running `sf up`.
 #[must_use]
 pub fn stack_labels(project: &str, origin: &str, path: &str) -> BTreeMap<String, String> {
     BTreeMap::from([
@@ -21,7 +21,7 @@ pub fn stack_labels(project: &str, origin: &str, path: &str) -> BTreeMap<String,
     ])
 }
 
-/// Un contenedor con etiquetas de Softflow, tal como lo reporta un host.
+/// A container with Softflow labels, as reported by a host.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ManagedContainer {
     pub name: String,
@@ -30,7 +30,7 @@ pub struct ManagedContainer {
     pub ports: BTreeSet<u16>,
 }
 
-/// Estado de un stack en un host.
+/// State of a stack on a host.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct StackStatus {
     pub project: String,
@@ -42,7 +42,7 @@ pub struct StackStatus {
     pub ports: BTreeSet<u16>,
 }
 
-/// Agrupa por proyecto los contenedores de un host.
+/// Groups a host's containers by project.
 #[must_use]
 pub fn group_stacks(host: &str, containers: &[ManagedContainer]) -> Vec<StackStatus> {
     let mut stacks: BTreeMap<String, StackStatus> = BTreeMap::new();
@@ -70,7 +70,7 @@ pub fn group_stacks(host: &str, containers: &[ManagedContainer]) -> Vec<StackSta
     stacks.into_values().collect()
 }
 
-/// Parsea las etiquetas tal como las imprime `docker ps --format json` (`k=v,k=v`).
+/// Parses the labels as printed by `docker ps --format json` (`k=v,k=v`).
 #[must_use]
 pub fn parse_docker_labels(raw: &str) -> BTreeMap<String, String> {
     raw.split(',')
@@ -79,7 +79,7 @@ pub fn parse_docker_labels(raw: &str) -> BTreeMap<String, String> {
         .collect()
 }
 
-/// Puertos publicados en el host según el campo `Ports` de `docker ps`
+/// Ports published on the host according to the `Ports` field of `docker ps`
 /// (`0.0.0.0:3000->3000/tcp, [::]:3000->3000/tcp`).
 #[must_use]
 pub fn parse_docker_ports(raw: &str) -> BTreeSet<u16> {

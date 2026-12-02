@@ -1,4 +1,4 @@
-//! Carga y validación de `softflow.toml` (ver `softflow.example.toml`).
+//! Loading and validation of `softflow.toml` (see `softflow.example.toml`).
 
 use std::collections::HashSet;
 use std::io::ErrorKind;
@@ -23,13 +23,13 @@ pub struct Config {
 #[serde(deny_unknown_fields)]
 pub struct HostConfig {
     pub name: String,
-    /// La máquina donde corre este `sf`.
+    /// The machine where this `sf` runs.
     #[serde(default)]
     pub local: bool,
-    /// Destino SSH (alias de `~/.ssh/config`). Por defecto, `name`.
+    /// SSH destination (alias in `~/.ssh/config`). Defaults to `name`.
     pub ssh: Option<String>,
-    /// Ruta de `sf` en el host remoto. Por defecto, donde lo deja `just install`: las sesiones
-    /// SSH no interactivas no cargan el PATH del usuario, así que `sf` a secas no se encuentra.
+    /// Path of `sf` on the remote host. Defaults to where `just install` puts it: non-interactive
+    /// SSH sessions don't load the user's PATH, so a bare `sf` is not found.
     #[serde(default = "default_sf_path")]
     pub sf_path: String,
     /// Docker context used to reach this host's engine. Defaults to `name` for remote hosts.
@@ -56,8 +56,8 @@ impl HostConfig {
 }
 
 impl Config {
-    /// Carga la config de `explicit` (obligatoria si se pasó) o de la ruta por defecto
-    /// (`$XDG_CONFIG_HOME/softflow/softflow.toml`). Sin archivo: solo el host local.
+    /// Loads the config from `explicit` (required if given) or from the default path
+    /// (`$XDG_CONFIG_HOME/softflow/softflow.toml`). Without a file: only the local host.
     pub fn load(explicit: Option<&Path>) -> anyhow::Result<Self> {
         let (path, required) = match explicit {
             Some(path) => (path.to_path_buf(), true),
@@ -68,7 +68,7 @@ impl Config {
                 Self::parse(&text).with_context(|| format!("config inválida en {}", path.display()))
             }
             Err(err) if !required && err.kind() == ErrorKind::NotFound => {
-                tracing::debug!(path = %path.display(), "sin config: uso solo el host local");
+                tracing::debug!(path = %path.display(), "no config file: using the local host only");
                 Ok(Self::local_only())
             }
             Err(err) => Err(err).with_context(|| format!("no se pudo leer {}", path.display())),

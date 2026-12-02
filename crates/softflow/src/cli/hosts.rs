@@ -1,4 +1,4 @@
-//! `sf hosts`: estado y puntaje de todas las máquinas (flujo `probe-and-hosts.md`).
+//! `sf hosts`: status and score of all machines (flow `probe-and-hosts.md`).
 
 use std::path::Path;
 
@@ -24,7 +24,7 @@ pub async fn run(json: bool, config_path: Option<&Path>) -> anyhow::Result<()> {
     let config = Config::load(config_path)?;
     let policy = config.placement;
 
-    // Todos los hosts en paralelo; cada uno con su propio timeout.
+    // All hosts in parallel; each one with its own timeout.
     let mut tasks = JoinSet::new();
     for (index, host) in config.hosts.into_iter().enumerate() {
         tasks.spawn(async move { (index, report(host, policy).await) });

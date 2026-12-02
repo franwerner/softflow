@@ -1,4 +1,4 @@
-//! `sf`: CLI de Softflow.
+//! `sf`: Softflow CLI.
 
 mod adapters;
 mod cli;
@@ -10,7 +10,7 @@ use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
 async fn main() -> ExitCode {
-    // Logs a stderr para no ensuciar la salida JSON. Nivel con SOFTFLOW_LOG (ej: debug).
+    // Logs go to stderr so they don't pollute the JSON output. Level set with SOFTFLOW_LOG (e.g. debug).
     tracing_subscriber::fmt()
         .with_env_filter(
             EnvFilter::try_from_env("SOFTFLOW_LOG").unwrap_or_else(|_| EnvFilter::new("warn")),

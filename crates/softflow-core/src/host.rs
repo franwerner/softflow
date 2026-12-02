@@ -1,10 +1,10 @@
-//! Modelo de un host: sus métricas y el resultado de consultarlo.
+//! Host model: its metrics and the result of querying it.
 //!
-//! [`HostMetrics`] es el contrato JSON de `sf probe --json` (flujo `probe-and-hosts.md`).
+//! [`HostMetrics`] is the JSON contract of `sf probe --json` (flow `probe-and-hosts.md`).
 
 use serde::{Deserialize, Serialize};
 
-/// Métricas de una máquina en un momento dado.
+/// Metrics of a machine at a given moment.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct HostMetrics {
     pub schema_version: u32,
@@ -12,7 +12,7 @@ pub struct HostMetrics {
     pub cpu: CpuMetrics,
     pub memory: MemoryMetrics,
     pub disk: DiskMetrics,
-    /// `None` si no se pudo consultar Docker.
+    /// `None` if Docker could not be queried.
     pub containers_running: Option<u32>,
     pub softflow_version: String,
 }
@@ -20,7 +20,7 @@ pub struct HostMetrics {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CpuMetrics {
     pub cores: u32,
-    /// Uso global de CPU, de 0 a 100.
+    /// Overall CPU usage, from 0 to 100.
     pub usage_pct: f32,
     pub load_1m: f64,
 }
@@ -33,19 +33,19 @@ pub struct MemoryMetrics {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DiskMetrics {
-    /// Punto de montaje medido (el que contiene la carpeta de proyectos).
+    /// Measured mount point (the one that contains the projects folder).
     pub path: String,
     pub total_gb: u64,
     pub available_gb: u64,
 }
 
-/// Resultado de consultar un host configurado.
+/// Result of querying a configured host.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "status", rename_all = "snake_case")]
 pub enum HostReport {
     Available {
         name: String,
-        /// Puntaje de 0 a 100; más alto = más libre (ver [`crate::placement::score`]).
+        /// Score from 0 to 100; higher = more free (see [`crate::placement::score`]).
         score: u8,
         metrics: HostMetrics,
     },

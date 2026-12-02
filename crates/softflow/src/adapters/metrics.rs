@@ -1,4 +1,4 @@
-//! Métricas de la máquina local con `sysinfo` (implementa [`HostProbe`]).
+//! Local machine metrics using `sysinfo` (implements [`HostProbe`]).
 
 use std::convert::Infallible;
 use std::path::{Path, PathBuf};
@@ -13,15 +13,15 @@ use super::docker;
 const BYTES_PER_MB: u64 = 1024 * 1024;
 const BYTES_PER_GB: u64 = 1024 * 1024 * 1024;
 
-/// Mide la máquina donde corre `sf`.
+/// Measures the machine where `sf` runs.
 #[derive(Debug, Clone)]
 pub struct LocalProbe {
-    /// Carpeta cuyo disco se mide (la de proyectos).
+    /// Folder whose disk is measured (the projects folder).
     disk_path: PathBuf,
 }
 
 impl LocalProbe {
-    /// Mide el disco de `~/proyectos` (o de `$HOME` si no existe).
+    /// Measures the disk of `~/proyectos` (or of `$HOME` if it does not exist).
     pub fn for_projects_dir() -> Self {
         let home = std::env::var_os("HOME").map_or_else(|| PathBuf::from("/"), PathBuf::from);
         let projects = home.join("proyectos");
@@ -34,14 +34,14 @@ impl HostProbe for LocalProbe {
     type Error = Infallible;
 
     async fn probe(&self) -> Result<HostMetrics, Infallible> {
-        tracing::debug!(disk_path = %self.disk_path.display(), "midiendo host local");
+        tracing::debug!(disk_path = %self.disk_path.display(), "probing local host");
 
         let mut system = System::new_with_specifics(
             RefreshKind::nothing()
                 .with_cpu(CpuRefreshKind::nothing().with_cpu_usage())
                 .with_memory(MemoryRefreshKind::nothing().with_ram()),
         );
-        // El uso de CPU se calcula entre dos lecturas separadas por un intervalo mínimo.
+        // CPU usage is computed between two readings separated by a minimum interval.
         tokio::time::sleep(sysinfo::MINIMUM_CPU_UPDATE_INTERVAL).await;
         system.refresh_cpu_usage();
 
@@ -66,7 +66,7 @@ impl HostProbe for LocalProbe {
     }
 }
 
-/// Métricas del disco que contiene `path` (el punto de montaje más específico).
+/// Metrics of the disk that contains `path` (the most specific mount point).
 fn disk_metrics(path: &Path) -> DiskMetrics {
     let disks = Disks::new_with_refreshed_list();
     let disk = disks

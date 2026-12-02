@@ -1,6 +1,6 @@
 [package]
 name = "softflow-core"
-description = "Dominio de Softflow: modelo de hosts, ubicación y puertos. Sin I/O (ADR 0010)."
+description = "Softflow domain: host model, placement and ports. No I/O (ADR 0010)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,7 +10,7 @@ publish.workspace = true
 [lints]
 workspace = true
 
-# Solo dependencias permitidas por scripts/check-core-deps.sh (ADR 0010).
+# Only dependencies allowed by scripts/check-core-deps.sh (ADR 0010).
 [dependencies]
 serde = { version = "1.0.229", features = ["derive"] }
 

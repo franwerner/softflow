@@ -2,10 +2,10 @@
 **/*.rs.bk
 *.pdb
 
-# config local (la de ejemplo sí se versiona)
+# local config (the example one is versioned)
 softflow.toml
 
-# editores / SO
+# editors / OS
 .idea/
 .vscode/
 *.swp

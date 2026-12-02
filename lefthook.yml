@@ -1,4 +1,4 @@
-# Hooks de git. Instalar una vez con: lefthook install
+# Git hooks. Install once with: lefthook install
 pre-commit:
   commands:
     check:

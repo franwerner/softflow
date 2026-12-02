@@ -1,4 +1,4 @@
-//! Métricas de un host remoto: `ssh <host> sf probe --json` (ADR 0009, implementa [`HostProbe`]).
+//! Metrics of a remote host: `ssh <host> sf probe --json` (ADR 0009, implements [`HostProbe`]).
 
 use std::time::Duration;
 
@@ -6,7 +6,7 @@ use softflow_core::host::HostMetrics;
 use softflow_core::ports::HostProbe;
 use tokio::process::Command;
 
-/// Tiempo máximo para que un host remoto responda (flujo `probe-and-hosts.md`).
+/// Maximum time for a remote host to respond (flow `probe-and-hosts.md`).
 const PROBE_TIMEOUT: Duration = Duration::from_secs(3);
 
 #[derive(Debug, thiserror::Error)]
@@ -21,7 +21,7 @@ pub enum SshProbeError {
     InvalidResponse(#[source] serde_json::Error),
 }
 
-/// Consulta un host remoto ejecutando `sf probe --json` por SSH.
+/// Queries a remote host by running `sf probe --json` over SSH.
 #[derive(Debug, Clone)]
 pub struct SshProbe {
     target: String,
@@ -41,7 +41,7 @@ impl HostProbe for SshProbe {
     type Error = SshProbeError;
 
     async fn probe(&self) -> Result<HostMetrics, SshProbeError> {
-        tracing::debug!(target = %self.target, "consultando host remoto");
+        tracing::debug!(target = %self.target, "probing remote host");
         let connect_timeout = format!("ConnectTimeout={}", PROBE_TIMEOUT.as_secs());
         let output = Command::new("ssh")
             .args(["-o", "BatchMode=yes", "-o", &connect_timeout])

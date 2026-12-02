@@ -1,8 +1,8 @@
-# Tareas del proyecto. `just` sin argumentos corre todas las verificaciones.
+# Project tasks. `just` without arguments runs all checks.
 
 default: check
 
-# Todas las verificaciones (las corre el hook de pre-commit).
+# All checks (run by the pre-commit hook).
 check: fmt-check clippy test deny typos docs core-deps
 
 fmt:
@@ -17,25 +17,25 @@ clippy:
 test:
     cargo test --workspace --quiet
 
-# Licencias, vulnerabilidades y dependencias prohibidas o duplicadas.
+# Licenses, vulnerabilities and banned or duplicated dependencies.
 deny:
     cargo deny --log-level error check
 
 typos:
     typos
 
-# Cada archivo de docs/adr y docs/flows tiene que estar en su index.md.
+# Every file in docs/adr and docs/flows must be listed in its index.md.
 docs:
     scripts/check-doc-indexes.sh
 
-# softflow-core solo puede depender de serde y thiserror, y no hace I/O (ADR 0010).
+# softflow-core may only depend on serde and thiserror, and does no I/O (ADR 0010).
 core-deps:
     scripts/check-core-deps.sh
 
-# Ejecutar sf: just run hosts --json
+# Run sf: just run hosts --json
 run *args:
     cargo run --quiet -p softflow -- {{args}}
 
-# Instalar sf en ~/.cargo/bin
+# Install sf into ~/.cargo/bin
 install:
     cargo install --path crates/softflow --locked

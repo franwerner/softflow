@@ -1,15 +1,15 @@
-//! Salida del CLI: JSON estable para agentes o texto para personas (ADR 0011).
+//! CLI output: stable JSON for agents or text for people (ADR 0011).
 
 use serde::Serialize;
 use softflow_core::SCHEMA_VERSION;
 
-/// Imprime un valor como JSON en stdout.
+/// Prints a value as JSON on stdout.
 pub fn print_json<T: Serialize>(value: &T) -> anyhow::Result<()> {
     println!("{}", serde_json::to_string_pretty(value)?);
     Ok(())
 }
 
-/// Imprime un error: en JSON a stdout (para que el agente lo parsee) o en texto a stderr.
+/// Prints an error: as JSON on stdout (so the agent can parse it) or as text on stderr.
 pub fn print_error(json: bool, err: &anyhow::Error) {
     if json {
         let body = serde_json::json!({
@@ -22,8 +22,8 @@ pub fn print_error(json: bool, err: &anyhow::Error) {
     }
 }
 
-/// Megabytes a gigabytes con un decimal, para mostrar.
-#[allow(clippy::cast_precision_loss)] // valores de RAM/disco de una máquina
+/// Megabytes to gigabytes with one decimal, for display.
+#[allow(clippy::cast_precision_loss)] // RAM/disk values of a machine
 pub fn gb(mb: u64) -> f64 {
     (mb as f64 / 1024.0 * 10.0).round() / 10.0
 }

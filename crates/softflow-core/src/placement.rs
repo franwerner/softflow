@@ -1,23 +1,23 @@
-//! Reglas de ubicación: puntaje de cada host según sus recursos libres.
+//! Placement rules: score of each host based on its free resources.
 //!
-//! Ver flujos `probe-and-hosts.md` (puntaje) y `up.md` (reglas de ubicación).
+//! See flows `probe-and-hosts.md` (score) and `up.md` (placement rules).
 
 use serde::{Deserialize, Serialize};
 
 use crate::host::HostMetrics;
 
-/// Peso de cada recurso en el puntaje (suman 1.0).
+/// Weight of each resource in the score (they add up to 1.0).
 const WEIGHT_MEMORY: f64 = 0.6;
 const WEIGHT_CPU: f64 = 0.3;
 const WEIGHT_DISK: f64 = 0.1;
 
-/// Parámetros de ubicación (sección `[placement]` de `softflow.toml`).
+/// Placement parameters (`[placement]` section of `softflow.toml`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct PlacementPolicy {
-    /// Por debajo de esta RAM disponible, el host recibe puntaje 0.
+    /// Below this available RAM, the host gets a score of 0.
     pub min_free_mem_mb: u64,
-    /// Si el host local tiene al menos este puntaje, se prefiere aunque otro tenga más.
+    /// If the local host has at least this score, it is preferred even if another one scores higher.
     pub prefer_local_above: u8,
 }
 
@@ -30,7 +30,7 @@ impl Default for PlacementPolicy {
     }
 }
 
-/// Puntaje de 0 a 100 de un host: 60 % RAM disponible, 30 % CPU libre, 10 % disco libre.
+/// Score from 0 to 100 of a host: 60 % available RAM, 30 % free CPU, 10 % free disk.
 #[must_use]
 pub fn score(metrics: &HostMetrics, policy: &PlacementPolicy) -> u8 {
     if metrics.memory.available_mb < policy.min_free_mem_mb {
@@ -44,8 +44,8 @@ pub fn score(metrics: &HostMetrics, policy: &PlacementPolicy) -> u8 {
     to_percent(weighted)
 }
 
-/// `part / total` acotado a 0..=1; 0 si el total es 0.
-#[allow(clippy::cast_precision_loss)] // MB y GB de una máquina entran de sobra en un f64
+/// `part / total` clamped to 0..=1; 0 if the total is 0.
+#[allow(clippy::cast_precision_loss)] // MB and GB of a machine fit comfortably in an f64
 fn ratio(part: u64, total: u64) -> f64 {
     if total == 0 {
         return 0.0;
@@ -53,8 +53,8 @@ fn ratio(part: u64, total: u64) -> f64 {
     (part as f64 / total as f64).clamp(0.0, 1.0)
 }
 
-/// Convierte 0..=1 a 0..=100.
-#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // acotado a 0..=100 antes
+/// Converts 0..=1 to 0..=100.
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // clamped to 0..=100 beforehand
 fn to_percent(value: f64) -> u8 {
     (value.clamp(0.0, 1.0) * 100.0).round() as u8
 }
@@ -106,7 +106,7 @@ mod tests {
 
     #[test]
     fn weights_memory_cpu_and_disk() {
-        // RAM 50 % libre (30), CPU 50 % libre (15), disco 50 % libre (5) = 50
+        // 50 % RAM free (30), 50 % CPU free (15), 50 % disk free (5) = 50
         assert_eq!(
             score(&metrics(50.0, 8000, 50), &PlacementPolicy::default()),
             50

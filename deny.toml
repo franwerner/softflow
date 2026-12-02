@@ -1,12 +1,12 @@
-# cargo-deny: licencias, vulnerabilidades (RustSec), crates prohibidas y duplicadas.
+# cargo-deny: licenses, vulnerabilities (RustSec), banned and duplicated crates.
 # Docs: https://embarkstudios.github.io/cargo-deny/
 
 [graph]
 all-features = true
 
 [advisories]
-# Vulnerabilidades y crates sin mantenimiento según la base RustSec.
-# Para ignorar una puntualmente: ignore = [{ id = "RUSTSEC-...", reason = "..." }]
+# Vulnerabilities and unmaintained crates according to the RustSec database.
+# To ignore a specific one: ignore = [{ id = "RUSTSEC-...", reason = "..." }]
 ignore = []
 
 [licenses]
@@ -25,7 +25,7 @@ confidence-threshold = 0.8
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"
-# Las dependencias por ruta entre crates del workspace (no publicados) están permitidas.
+# Path dependencies between workspace crates (unpublished) are allowed.
 allow-wildcard-paths = true
 deny = []
 
