@@ -1,9 +1,11 @@
 //! CLI entry point: argument parsing and command dispatch.
 
+mod down;
 mod hosts;
 mod ls;
 mod output;
 mod probe;
+mod up;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -34,16 +36,22 @@ enum Command {
     Hosts,
     /// Stacks manejados por softflow y en qué máquina corren.
     Ls,
+    /// Levanta el compose del directorio actual en una máquina.
+    Up(up::UpArgs),
+    /// Baja un stack de softflow esté donde esté.
+    Down(down::DownArgs),
 }
 
 /// Runs the requested command and returns the process exit code.
 pub async fn run() -> ExitCode {
     let cli = Cli::parse();
     let config = cli.config.as_deref();
-    let result = match cli.command {
+    let result = match &cli.command {
         Command::Probe => probe::run(cli.json).await,
         Command::Hosts => hosts::run(cli.json, config).await,
         Command::Ls => ls::run(cli.json, config).await,
+        Command::Up(args) => up::run(cli.json, config, args).await,
+        Command::Down(args) => down::run(cli.json, config, args).await,
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,

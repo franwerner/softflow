@@ -75,6 +75,28 @@ impl Config {
         }
     }
 
+    /// The host marked `local = true` (validation guarantees exactly one).
+    pub fn local_host(&self) -> &HostConfig {
+        self.hosts
+            .iter()
+            .find(|host| host.local)
+            .unwrap_or(&self.hosts[0])
+    }
+
+    /// Host by name, with the list of known hosts in the error.
+    pub fn host(&self, name: &str) -> anyhow::Result<&HostConfig> {
+        self.hosts
+            .iter()
+            .find(|host| host.name == name)
+            .ok_or_else(|| {
+                let known: Vec<&str> = self.hosts.iter().map(|host| host.name.as_str()).collect();
+                anyhow::anyhow!(
+                    "no hay un host llamado `{name}` en la config (hosts: {})",
+                    known.join(", ")
+                )
+            })
+    }
+
     pub fn parse(text: &str) -> anyhow::Result<Self> {
         let mut config: Self = toml::from_str(text)?;
         if config.hosts.is_empty() {

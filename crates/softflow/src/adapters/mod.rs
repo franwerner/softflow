@@ -1,6 +1,7 @@
-//! Adaptadores: implementaciones de los puertos de `softflow_core::ports` que hablan con el
-//! mundo exterior llamando a CLIs (ADR 0003).
+//! Adapters: implementations of the `softflow_core::ports` traits that talk to the outside
+//! world by running CLIs (ADR 0003).
 
+pub mod compose;
 pub mod docker;
 pub mod metrics;
 pub mod ssh;
