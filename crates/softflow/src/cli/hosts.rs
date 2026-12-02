@@ -1,0 +1,105 @@
+//! `sf hosts`: estado y puntaje de todas las máquinas (flujo `probe-and-hosts.md`).
+
+use std::path::Path;
+
+use serde::Serialize;
+use softflow_core::SCHEMA_VERSION;
+use softflow_core::host::{HostMetrics, HostReport};
+use softflow_core::placement::{self, PlacementPolicy};
+use softflow_core::ports::HostProbe;
+use tokio::task::JoinSet;
+
+use super::output::{gb, print_json};
+use crate::adapters::metrics::LocalProbe;
+use crate::adapters::ssh::SshProbe;
+use crate::config::{Config, HostConfig};
+
+#[derive(Debug, Serialize)]
+struct HostsOutput<'a> {
+    schema_version: u32,
+    hosts: &'a [HostReport],
+}
+
+pub async fn run(json: bool, config_path: Option<&Path>) -> anyhow::Result<()> {
+    let config = Config::load(config_path)?;
+    let policy = config.placement;
+
+    // Todos los hosts en paralelo; cada uno con su propio timeout.
+    let mut tasks = JoinSet::new();
+    for (index, host) in config.hosts.into_iter().enumerate() {
+        tasks.spawn(async move { (index, report(host, policy).await) });
+    }
+    let mut indexed = Vec::new();
+    while let Some(result) = tasks.join_next().await {
+        indexed.push(result?);
+    }
+    indexed.sort_by_key(|(index, _)| *index);
+    let reports: Vec<HostReport> = indexed.into_iter().map(|(_, report)| report).collect();
+
+    if json {
+        print_json(&HostsOutput {
+            schema_version: SCHEMA_VERSION,
+            hosts: &reports,
+        })
+    } else {
+        print_table(&reports);
+        Ok(())
+    }
+}
+
+async fn report(host: HostConfig, policy: PlacementPolicy) -> HostReport {
+    let result: Result<HostMetrics, String> = if host.local {
+        let Ok(metrics) = LocalProbe::for_projects_dir().probe().await;
+        Ok(metrics)
+    } else {
+        SshProbe::new(host.ssh_target(), &host.sf_path)
+            .probe()
+            .await
+            .map_err(|err| err.to_string())
+    };
+    match result {
+        Ok(metrics) => HostReport::Available {
+            score: placement::score(&metrics, &policy),
+            name: host.name,
+            metrics,
+        },
+        Err(reason) => HostReport::Unavailable {
+            name: host.name,
+            reason,
+        },
+    }
+}
+
+fn print_table(reports: &[HostReport]) {
+    println!(
+        "{:<12} {:<9} {:>9} {:>17} {:>11} {:>6} {:>8}",
+        "HOST", "ESTADO", "CPU", "RAM LIBRE", "DISCO LIBRE", "CONT.", "PUNTAJE"
+    );
+    for report in reports {
+        match report {
+            HostReport::Available {
+                name,
+                score,
+                metrics,
+            } => {
+                let cpu = format!("{:.0}%/{}", metrics.cpu.usage_pct, metrics.cpu.cores);
+                let ram = format!(
+                    "{:.1}/{:.1} GB",
+                    gb(metrics.memory.available_mb),
+                    gb(metrics.memory.total_mb)
+                );
+                let disk = format!("{} GB", metrics.disk.available_gb);
+                let containers = metrics
+                    .containers_running
+                    .map_or_else(|| "?".to_owned(), |n| n.to_string());
+                println!(
+                    "{name:<12} {:<9} {cpu:>9} {ram:>17} {disk:>11} {containers:>6} {score:>8}",
+                    "ok"
+                );
+            }
+            HostReport::Unavailable { name, reason } => {
+                println!("{name:<12} {:<9} {reason}", "caído");
+            }
+        }
+    }
+}

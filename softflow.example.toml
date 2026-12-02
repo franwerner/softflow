@@ -1,0 +1,22 @@
+# Configuración de Softflow.
+# Copiar a ~/.config/softflow/softflow.toml (o indicar otra ruta con --config o
+# la variable SOFTFLOW_CONFIG). Sin archivo, Softflow usa solo la máquina local.
+
+[placement]
+# Por debajo de esta RAM disponible (MB), un host recibe puntaje 0.
+min_free_mem_mb = 2048
+# Si el host local tiene al menos este puntaje (0-100), se prefiere aunque otro tenga más.
+prefer_local_above = 40
+
+# Exactamente un host con local = true: la máquina donde corre este `sf`.
+[[hosts]]
+name = "pc"
+local = true
+
+[[hosts]]
+name = "notebook"
+# Destino SSH, normalmente un alias de ~/.ssh/config (por defecto, el nombre).
+ssh = "notebook"
+# Ruta de `sf` en ese host. Las sesiones SSH no interactivas no cargan el PATH del
+# usuario, por eso va la ruta completa (es donde lo instala `just install`).
+sf_path = "~/.cargo/bin/sf"

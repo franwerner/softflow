@@ -1,8 +1,10 @@
 //! Punto de entrada del CLI: parseo de argumentos y despacho de comandos.
 
+mod hosts;
 mod output;
 mod probe;
 
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
@@ -15,6 +17,10 @@ struct Cli {
     #[arg(long, global = true)]
     json: bool,
 
+    /// Ruta a softflow.toml (por defecto ~/.config/softflow/softflow.toml).
+    #[arg(long, global = true, env = "SOFTFLOW_CONFIG")]
+    config: Option<PathBuf>,
+
     #[command(subcommand)]
     command: Command,
 }
@@ -23,6 +29,8 @@ struct Cli {
 enum Command {
     /// Métricas de esta máquina: CPU, RAM, disco y contenedores.
     Probe,
+    /// Estado y puntaje de todas las máquinas configuradas.
+    Hosts,
 }
 
 /// Ejecuta el comando pedido y devuelve el código de salida.
@@ -30,6 +38,7 @@ pub async fn run() -> ExitCode {
     let cli = Cli::parse();
     let result = match cli.command {
         Command::Probe => probe::run(cli.json).await,
+        Command::Hosts => hosts::run(cli.json, cli.config.as_deref()).await,
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
