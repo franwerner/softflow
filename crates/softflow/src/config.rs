@@ -1,6 +1,6 @@
 //! Loading and validation of `softflow.toml` (see `softflow.example.toml`).
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
@@ -19,6 +19,16 @@ pub struct Config {
     pub placement: PlacementPolicy,
     #[serde(default)]
     pub hosts: Vec<HostConfig>,
+    /// Per-project settings, keyed by compose project name (`[projects.<name>]`).
+    #[serde(default)]
+    pub projects: BTreeMap<String, ProjectConfig>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProjectConfig {
+    /// Host `sf up` always uses for this project unless `--on` says otherwise.
+    pub pin: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -128,6 +138,13 @@ impl Config {
                 bail!("host `{}` is defined more than once", host.name);
             }
         }
+        for (project, settings) in &self.projects {
+            if let Some(pin) = &settings.pin
+                && !names.contains(pin.as_str())
+            {
+                bail!("project `{project}` is pinned to `{pin}`, which is not a configured host");
+            }
+        }
         Ok(())
     }
 
@@ -141,6 +158,7 @@ impl Config {
                 sf_path: default_sf_path(),
                 docker_context: None,
             }],
+            projects: BTreeMap::new(),
         }
     }
 }
@@ -211,6 +229,14 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn pins_must_name_a_configured_host() {
+        let hosts = "[[hosts]]\nname = \"a\"\nlocal = true\n[[hosts]]\nname = \"b\"\n";
+        let config = Config::parse(&format!("{hosts}[projects.web]\npin = \"b\"\n")).unwrap();
+        assert_eq!(config.projects["web"].pin.as_deref(), Some("b"));
+        assert!(Config::parse(&format!("{hosts}[projects.web]\npin = \"c\"\n")).is_err());
     }
 
     #[test]

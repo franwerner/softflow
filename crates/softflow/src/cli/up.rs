@@ -1,6 +1,6 @@
 //! `sf up`: start the compose project of the current directory on a host, with
-//! `softflow.*` labels (flow `up.md`). The host is chosen with `--on` (default: local);
-//! a remote stack gets its code synced with Mutagen (flow `sync.md`) and tunnels to
+//! `softflow.*` labels (flow `up.md`). The host comes from `--on` or the placement rules
+//! (`core::placement`); a remote stack gets its code synced with Mutagen (flow `sync.md`) and tunnels to
 //! `localhost` from `sf daemon`.
 
 use std::path::{Path, PathBuf};
@@ -10,13 +10,15 @@ use serde::Serialize;
 use softflow_core::SCHEMA_VERSION;
 use softflow_core::compose::ComposeProject;
 use softflow_core::error::ErrorCode;
+use softflow_core::placement::{Placement, PlacementRequest, by_score, fixed_choice};
 use softflow_core::stack::stack_labels;
 use softflow_core::sync::plan_sync;
 use softflow_core::tunnel::{TunnelState, TunnelStatus};
 
 use super::output::print_json;
-use super::sync;
+use super::{hosts, sync};
 use crate::adapters::compose::{ComposeInvocation, discover_files};
+use crate::adapters::mutagen;
 use crate::config::{Config, HostConfig};
 use crate::daemon::client;
 use crate::daemon::protocol::Request;
@@ -25,7 +27,8 @@ use crate::inventory;
 
 #[derive(Debug, clap::Args)]
 pub struct UpArgs {
-    /// Host to start the stack on (a name from softflow.toml). Default: the local host.
+    /// Host to start the stack on (a name from softflow.toml). Default: chosen by the
+    /// placement rules (already running there, pin, local constraints, then free resources).
     #[arg(long)]
     on: Option<String>,
     /// Compose files, like `docker compose -f`.
@@ -50,6 +53,8 @@ struct UpOutput {
     schema_version: u32,
     project: String,
     host: String,
+    /// Why this host was chosen.
+    placement: Placement,
     ports: Vec<u16>,
     /// Code sync to the host (only for a remote stack that bind-mounts project files).
     sync: Option<UpSync>,
@@ -68,10 +73,9 @@ struct UpSync {
 pub async fn run(json: bool, config_path: Option<&Path>, args: &UpArgs) -> anyhow::Result<()> {
     let config = Config::load(config_path)?;
     let local = config.local_host();
-    let target = match &args.on {
-        Some(name) => config.host(name)?,
-        None => local,
-    };
+    if let Some(name) = &args.on {
+        config.host(name)?;
+    }
 
     let dir = std::env::current_dir().context("cannot read the current directory")?;
     let mut invocation = ComposeInvocation {
@@ -82,34 +86,39 @@ pub async fn run(json: bool, config_path: Option<&Path>, args: &UpArgs) -> anyho
     let project = invocation.config().await?;
     invocation.project = Some(project.name.clone());
 
+    let (stacks, _) = inventory::collect(&config).await?;
+    let running_on = stacks
+        .iter()
+        .find(|stack| stack.project == project.name)
+        .map(|stack| stack.host.clone());
+    let placement = place(&config, &project, args, running_on.clone()).await?;
+    let target = config.host(&placement.host)?;
+    if !json {
+        eprintln!("{} -> {}: {}", project.name, target.name, placement.reason);
+    }
+
     let mut warnings = Vec::new();
-    if !target.local {
-        let constraints = project.host_constraints();
-        if !constraints.is_empty() && !args.force {
-            let reasons: Vec<String> = constraints.iter().map(ToString::to_string).collect();
-            return Err(fail(
-                ErrorCode::HostTied,
-                format!(
-                    "{} is tied to the local host ({}); pass --force to start it on {} anyway",
-                    project.name,
-                    reasons.join("; "),
-                    target.name
-                ),
-            ));
-        }
+    let constraints = project.host_constraints();
+    if !target.local && !constraints.is_empty() && !args.force {
+        let reasons: Vec<String> = constraints.iter().map(ToString::to_string).collect();
+        return Err(fail(
+            ErrorCode::HostTied,
+            format!(
+                "{} is tied to the local host ({}); pass --force to start it on {} anyway",
+                project.name,
+                reasons.join("; "),
+                target.name
+            ),
+        ));
     }
 
     // Do not start the same project on a second host.
-    let (stacks, _) = inventory::collect(&config).await?;
-    if let Some(running) = stacks
-        .iter()
-        .find(|stack| stack.project == project.name && stack.host != target.name)
-    {
+    if let Some(running) = running_on.filter(|host| *host != target.name) {
         return Err(fail(
             ErrorCode::AlreadyRunning,
             format!(
-                "{} is already running on {}; stop it first with `sf down {}`",
-                project.name, running.host, project.name
+                "{} is already running on {running}; stop it first with `sf down {}`",
+                project.name, project.name
             ),
         ));
     }
@@ -143,6 +152,7 @@ pub async fn run(json: bool, config_path: Option<&Path>, args: &UpArgs) -> anyho
         schema_version: SCHEMA_VERSION,
         project: project.name,
         host: target.name.clone(),
+        placement,
         ports,
         sync: sync_status,
         tunnels,
@@ -189,6 +199,43 @@ fn print_text(output: &UpOutput) {
     for warning in &output.warnings {
         eprintln!("warning: {warning}");
     }
+}
+
+/// Chooses the host (flow `up.md`, "Placement rules"). Hosts are probed only when no fixed
+/// rule decides, so `sf up --on` and re-running a stack stay fast.
+async fn place(
+    config: &Config,
+    project: &ComposeProject,
+    args: &UpArgs,
+    running_on: Option<String>,
+) -> anyhow::Result<Placement> {
+    let local = config.local_host().name.as_str();
+    let mut request = PlacementRequest {
+        explicit: args.on.clone(),
+        running_on,
+        pinned: config
+            .projects
+            .get(&project.name)
+            .and_then(|settings| settings.pin.clone()),
+        tied: project
+            .host_constraints()
+            .iter()
+            .map(ToString::to_string)
+            .collect(),
+        sync_unavailable: false,
+    };
+    if let Some(placement) = fixed_choice(local, &request) {
+        return Ok(placement);
+    }
+    let needs_sync = !args.no_sync && !project.bind_mounts().is_empty();
+    if needs_sync && config.hosts.len() > 1 && !mutagen::available().await {
+        request.sync_unavailable = true;
+        if let Some(placement) = fixed_choice(local, &request) {
+            return Ok(placement);
+        }
+    }
+    let reports = hosts::collect_reports(config).await?;
+    Ok(by_score(local, &reports, &config.placement))
 }
 
 /// Bind-mounted code must exist, current, at the same path on the remote host (ADR 0006):

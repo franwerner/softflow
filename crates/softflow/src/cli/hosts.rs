@@ -22,20 +22,7 @@ struct HostsOutput<'a> {
 
 pub async fn run(json: bool, config_path: Option<&Path>) -> anyhow::Result<()> {
     let config = Config::load(config_path)?;
-    let policy = config.placement;
-
-    // All hosts in parallel; each one with its own timeout.
-    let mut tasks = JoinSet::new();
-    for (index, host) in config.hosts.into_iter().enumerate() {
-        tasks.spawn(async move { (index, report(host, policy).await) });
-    }
-    let mut indexed = Vec::new();
-    while let Some(result) = tasks.join_next().await {
-        indexed.push(result?);
-    }
-    indexed.sort_by_key(|(index, _)| *index);
-    let reports: Vec<HostReport> = indexed.into_iter().map(|(_, report)| report).collect();
-
+    let reports = collect_reports(&config).await?;
     if json {
         print_json(&HostsOutput {
             schema_version: SCHEMA_VERSION,
@@ -45,6 +32,21 @@ pub async fn run(json: bool, config_path: Option<&Path>) -> anyhow::Result<()> {
         print_table(&reports);
         Ok(())
     }
+}
+
+/// Probes every configured host in parallel (each with its own timeout), in config order.
+pub(super) async fn collect_reports(config: &Config) -> anyhow::Result<Vec<HostReport>> {
+    let policy = config.placement;
+    let mut tasks = JoinSet::new();
+    for (index, host) in config.hosts.iter().cloned().enumerate() {
+        tasks.spawn(async move { (index, report(host, policy).await) });
+    }
+    let mut indexed = Vec::new();
+    while let Some(result) = tasks.join_next().await {
+        indexed.push(result?);
+    }
+    indexed.sort_by_key(|(index, _)| *index);
+    Ok(indexed.into_iter().map(|(_, report)| report).collect())
 }
 
 async fn report(host: HostConfig, policy: PlacementPolicy) -> HostReport {

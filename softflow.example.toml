@@ -23,3 +23,8 @@ sf_path = "~/.cargo/bin/sf"
 # Docker context that points to this host's engine (defaults to the name).
 # Create it with: docker context create beta --docker host=ssh://beta
 docker_context = "beta"
+
+# Optional per-project settings, keyed by compose project name.
+# `pin`: the host `sf up` uses for this project unless `--on` says otherwise.
+# [projects.my-api]
+# pin = "beta"

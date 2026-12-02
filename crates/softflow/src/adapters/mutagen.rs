@@ -76,6 +76,11 @@ async fn run(args: &[&str], timeout: Duration) -> Result<Vec<u8>, SyncError> {
     }
 }
 
+/// Whether the `mutagen` CLI can run on this host.
+pub async fn available() -> bool {
+    run(&["version"], COMMAND_TIMEOUT).await.is_ok()
+}
+
 /// Softflow sessions, optionally only those of one project.
 pub async fn list(project: Option<&str>) -> Result<Vec<SyncSession>, SyncError> {
     let selector = match project {
