@@ -2,6 +2,15 @@
 
 Phases in order. Each one ends with something usable and its "done" criteria.
 
+## Status
+
+| Phase | Status |
+|---|---|
+| 0 | In progress: WSL2 + Ubuntu installed on the Windows host, waiting for a restart. |
+| 1 | Done. |
+| 2 | Done on the local host; running a stack on a remote host is verified after phase 0. |
+| 3–7 | Not started. |
+
 ## Phase 0 — Prepare the Windows host
 
 - WSL2 + Ubuntu, Docker Engine, `sshd` on port 2222, mirrored networking mode, automatic
