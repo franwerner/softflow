@@ -26,11 +26,16 @@ machine reached over SSH) and tracks them with `softflow.*` Docker labels. Alway
 | `sf down --json [project] [-- <compose down args>]` | Stops a stack wherever it runs. Without `project`, uses the current directory's. |
 | `sf move --json <project> --to <host> [--overwrite-volumes]` | Moves a running stack and its named volumes to another host (originals kept). |
 | `sf move --json <project> --cleanup` | Deletes the volume copies a move left on hosts where the stack is not running. |
+| `sf logs --json <project> [--service s] [--tail n]` | Recent logs of a stack, wherever it runs. |
 | `sf doctor --json` | Checks docker, compose, mutagen, ssh-agent, the daemon, and SSH/`sf`/Docker on every host. |
 | `sf sync ls --json` | Code sync sessions (Mutagen) of remote stacks: project, host, root, state. |
 | `sf sync prune --json` | Removes paused sync sessions whose stack no longer exists. |
 | `sf probe --json` | Metrics of the local machine only. |
 | `sf daemon install --json` | Installs and starts the daemon that forwards ports of remote stacks to `localhost` (systemd user service). Needed once per machine. |
+
+If the `softflow` MCP server is connected (tools `sf_hosts`, `sf_ls`, `sf_up`, `sf_down`,
+`sf_logs`, `sf_move`, `sf_doctor`), prefer the tools: they return the same JSON as below.
+`sf_up` takes the absolute project folder as `path`.
 
 Run `sf up` from the project directory (where the compose file is). Host names come from
 `~/.config/softflow/softflow.toml` (`sf hosts` lists them).

@@ -16,9 +16,16 @@ use the CLI, or both.
 2. **Skill** (`skills/softflow/SKILL.md`): explains to the agent when to use `sf`, which
    commands exist, and how to read the JSON. It arrives in phase 2.
 3. **`sf mcp`** (phase 7): a subcommand of the same binary that exposes an MCP server over
-   stdio using the `rmcp` crate. It is another entry point of the hexagonal architecture,
-   just like `cli/` and `daemon/`: it calls the core and the adapters directly, without
-   running the CLI. Planned tools: `sf_hosts`, `sf_ls`, `sf_up`, `sf_down`, `sf_logs`.
+   stdio using the `rmcp` crate. Tools: `sf_hosts`, `sf_ls`, `sf_up`, `sf_down`, `sf_logs`,
+   `sf_move`, `sf_doctor`, with read-only/destructive annotations.
+   - **Amended at implementation:** each tool runs `sf --json <command>` as a child process
+     and returns its JSON as the structured result, instead of calling the core directly.
+     The tools then have exactly the CLI's contract (fields and error codes) with no second
+     code path to keep in sync, and nothing a command prints (Docker progress) can reach
+     the MCP stream on stdout. The cost, one process per call, is negligible next to Docker.
+   - Deliberately not exposed: `sf down -v`, `sf move --cleanup` and extra compose
+     arguments, which delete data; an agent needs the CLI (and the user's approval) for
+     those.
 
 ## Consequences
 

@@ -6,13 +6,25 @@ one's free resources, without your apps noticing: everything keeps responding on
 
 ```
 sf hosts               # CPU / RAM / disk and a score per host
-sf up --on <host>      # starts the project's compose on that host (default: local)
+sf up                  # starts the project's compose on the best host and explains why
+sf up --on <host>      # ... or on the host you name
 sf ls                  # which stack runs where, and its tunnel state
-sf down                # stops the stack and closes its tunnels
+sf logs <project>      # recent logs, wherever it runs
+sf down                # stops the stack, closes its tunnels, pauses its code sync
+sf move <p> --to <h>   # moves a stack and its volumes to another host
+sf doctor              # checks tools, SSH and Docker on every host
 sf daemon install      # once per machine: forwards ports of remote stacks to localhost
 ```
 
-Automatic host choice (`sf up` without `--on`) arrives in phase 5.
+## For agents
+
+Every command takes `--json` (stable output and error codes, see
+[`docs/error-codes.md`](docs/error-codes.md)). Two ways to plug Softflow into an agent:
+
+- **MCP:** `claude mcp add softflow -- sf mcp` (tools `sf_hosts`, `sf_ls`, `sf_up`,
+  `sf_down`, `sf_logs`, `sf_move`, `sf_doctor`).
+- **Skill:** copy [`skills/softflow`](skills/softflow/SKILL.md) into the agent's skills
+  folder (for Claude Code, `~/.claude/skills/`).
 
 ## How it works (summary)
 
@@ -28,7 +40,8 @@ Full details in [`docs/`](docs/index.md).
 
 ## Status
 
-Under development. See [`docs/plan.md`](docs/plan.md) for the phases.
+All planned phases (0–7) are done and verified on real hosts; see
+[`docs/plan.md`](docs/plan.md).
 
 ## Requirements
 
