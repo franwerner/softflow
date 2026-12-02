@@ -48,8 +48,22 @@ pub struct UpArgs {
     compose_args: Vec<String>,
 }
 
+impl UpArgs {
+    /// Arguments `sf move` uses to start the stack on a given host.
+    pub(super) fn on_host(host: &str, files: Vec<PathBuf>, project: &str, force: bool) -> Self {
+        Self {
+            on: Some(host.to_owned()),
+            files,
+            project: Some(project.to_owned()),
+            force,
+            no_sync: false,
+            compose_args: Vec::new(),
+        }
+    }
+}
+
 #[derive(Debug, Serialize)]
-struct UpOutput {
+pub(super) struct UpOutput {
     schema_version: u32,
     project: String,
     host: String,
@@ -64,7 +78,7 @@ struct UpOutput {
 }
 
 #[derive(Debug, Serialize)]
-struct UpSync {
+pub(super) struct UpSync {
     session: String,
     root: String,
     state: String,
@@ -72,12 +86,29 @@ struct UpSync {
 
 pub async fn run(json: bool, config_path: Option<&Path>, args: &UpArgs) -> anyhow::Result<()> {
     let config = Config::load(config_path)?;
+    let dir = std::env::current_dir().context("cannot read the current directory")?;
+    let output = start(&config, &dir, args, !json).await?;
+    if json {
+        return print_json(&output);
+    }
+    print_text(&output);
+    Ok(())
+}
+
+/// Starts the compose project in `dir` (the whole `sf up`, without printing the result).
+/// `explain` prints the placement decision on stderr.
+pub(super) async fn start(
+    config: &Config,
+    dir: &Path,
+    args: &UpArgs,
+    explain: bool,
+) -> anyhow::Result<UpOutput> {
     let local = config.local_host();
     if let Some(name) = &args.on {
         config.host(name)?;
     }
 
-    let dir = std::env::current_dir().context("cannot read the current directory")?;
+    let dir = dir.to_path_buf();
     let mut invocation = ComposeInvocation {
         files: discover_files(&dir, &args.files)?,
         dir: dir.clone(),
@@ -86,14 +117,14 @@ pub async fn run(json: bool, config_path: Option<&Path>, args: &UpArgs) -> anyho
     let project = invocation.config().await?;
     invocation.project = Some(project.name.clone());
 
-    let (stacks, _) = inventory::collect(&config).await?;
+    let (stacks, _) = inventory::collect(config).await?;
     let running_on = stacks
         .iter()
         .find(|stack| stack.project == project.name)
         .map(|stack| stack.host.clone());
-    let placement = place(&config, &project, args, running_on.clone()).await?;
+    let placement = place(config, &project, args, running_on.clone()).await?;
     let target = config.host(&placement.host)?;
-    if !json {
+    if explain {
         eprintln!("{} -> {}: {}", project.name, target.name, placement.reason);
     }
 
@@ -148,7 +179,7 @@ pub async fn run(json: bool, config_path: Option<&Path>, args: &UpArgs) -> anyho
         Vec::new()
     };
 
-    let output = UpOutput {
+    Ok(UpOutput {
         schema_version: SCHEMA_VERSION,
         project: project.name,
         host: target.name.clone(),
@@ -157,15 +188,10 @@ pub async fn run(json: bool, config_path: Option<&Path>, args: &UpArgs) -> anyho
         sync: sync_status,
         tunnels,
         warnings,
-    };
-    if json {
-        return print_json(&output);
-    }
-    print_text(&output);
-    Ok(())
+    })
 }
 
-fn print_text(output: &UpOutput) {
+pub(super) fn print_text(output: &UpOutput) {
     let ports_text = if output.ports.is_empty() {
         "no published ports".to_owned()
     } else {

@@ -1,8 +1,10 @@
 //! CLI entry point: argument parsing and command dispatch.
 
+mod doctor;
 mod down;
 mod hosts;
 mod ls;
+mod move_stack;
 mod output;
 mod probe;
 mod sync;
@@ -41,6 +43,10 @@ enum Command {
     Up(up::UpArgs),
     /// Stop a softflow stack wherever it runs.
     Down(down::DownArgs),
+    /// Check tools, SSH, Docker contexts, sf versions and the daemon on every host.
+    Doctor,
+    /// Move a stack and its named volumes to another host.
+    Move(move_stack::MoveArgs),
     /// Code sync sessions (Mutagen) that keep remote stacks on the current code.
     Sync(sync::SyncArgs),
     /// Run the daemon that forwards ports of remote stacks to localhost (foreground).
@@ -90,6 +96,8 @@ pub async fn run() -> ExitCode {
         Command::Ls => ls::run(cli.json, config).await,
         Command::Up(args) => up::run(cli.json, config, args).await,
         Command::Down(args) => down::run(cli.json, config, args).await,
+        Command::Doctor => doctor::run(cli.json, config).await,
+        Command::Move(args) => move_stack::run(cli.json, config, args).await,
         Command::Sync(args) => sync::run(cli.json, config, args).await,
         Command::Daemon(DaemonArgs { action: None }) => crate::daemon::run(config).await,
         Command::Daemon(DaemonArgs {

@@ -131,6 +131,20 @@ pub async fn down(
     run_streamed(command, "compose down").await
 }
 
+/// `docker compose stop` of a project by name: containers stay, so `start` brings it back.
+pub async fn stop(target: &DockerTarget, project: &str) -> Result<(), ComposeError> {
+    let mut command = target.command();
+    command.args(["compose", "--project-name", project, "stop"]);
+    run_streamed(command, "compose stop").await
+}
+
+/// `docker compose start` of a project stopped with [`stop`].
+pub async fn start(target: &DockerTarget, project: &str) -> Result<(), ComposeError> {
+    let mut command = target.command();
+    command.args(["compose", "--project-name", project, "start"]);
+    run_streamed(command, "compose start").await
+}
+
 /// Runs a command sending all its output to our stderr, so stdout stays clean for `--json`.
 async fn run_streamed(mut command: Command, label: &str) -> Result<(), ComposeError> {
     let stderr = std::io::stderr()
