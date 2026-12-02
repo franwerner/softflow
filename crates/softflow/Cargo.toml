@@ -1,0 +1,18 @@
+[package]
+name = "softflow"
+description = "Reparte stacks de docker compose entre tus máquinas de desarrollo."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "sf"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+clap = { version = "4.6.10", features = ["derive", "env"] }
+softflow-core = { path = "../softflow-core" }
