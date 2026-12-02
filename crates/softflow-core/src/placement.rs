@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::host::HostMetrics;
+use crate::host::{HostMetrics, HostReport};
 
 /// Weight of each resource in the score (they add up to 1.0).
 const WEIGHT_MEMORY: f64 = 0.6;
@@ -42,6 +42,145 @@ pub fn score(metrics: &HostMetrics, policy: &PlacementPolicy) -> u8 {
 
     let weighted = WEIGHT_MEMORY * memory + WEIGHT_CPU * cpu + WEIGHT_DISK * disk;
     to_percent(weighted)
+}
+
+/// Where `sf up` starts a stack and why (flow `up.md`, "Placement rules").
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Placement {
+    pub host: String,
+    pub reason: PlacementReason,
+}
+
+/// Why a host was chosen. Serialized with a `kind` tag for agents.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum PlacementReason {
+    /// `--on <host>`.
+    Explicit,
+    /// The stack already runs there; `sf up` updates it in place.
+    AlreadyRunning,
+    /// `[projects.<name>] pin` in the config.
+    Pinned,
+    /// The stack can only run on the local host.
+    HostTied { constraints: Vec<String> },
+    /// It bind-mounts code and Mutagen is not installed, so it cannot be synced elsewhere.
+    SyncUnavailable,
+    /// The local host has room: staying avoids syncing code and tunneling ports.
+    LocalPreferred { local_score: u8, threshold: u8 },
+    /// Highest score among the hosts that answered.
+    BestScore { score: u8, local_score: u8 },
+}
+
+impl std::fmt::Display for PlacementReason {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Explicit => f.write_str("chosen with --on"),
+            Self::AlreadyRunning => f.write_str("already running there"),
+            Self::Pinned => f.write_str("pinned in softflow.toml"),
+            Self::HostTied { constraints } => {
+                write!(f, "tied to the local host ({})", constraints.join("; "))
+            }
+            Self::SyncUnavailable => {
+                f.write_str("it bind-mounts code and mutagen is not installed to sync it elsewhere")
+            }
+            Self::LocalPreferred {
+                local_score,
+                threshold,
+            } => write!(
+                f,
+                "the local host has room (score {local_score} >= prefer_local_above {threshold})"
+            ),
+            Self::BestScore { score, local_score } => {
+                write!(f, "highest score ({score}; local host {local_score})")
+            }
+        }
+    }
+}
+
+/// What is known about a stack before looking at host metrics.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PlacementRequest {
+    /// `--on <host>`.
+    pub explicit: Option<String>,
+    /// Host where the project already runs.
+    pub running_on: Option<String>,
+    /// `pin` of the project in the config.
+    pub pinned: Option<String>,
+    /// Reasons the stack is tied to the local host (empty if none).
+    pub tied: Vec<String>,
+    /// The stack needs code sync to run elsewhere and Mutagen is missing.
+    pub sync_unavailable: bool,
+}
+
+/// Rules 1–4 of the flow, decided without metrics. `None` means "choose by score".
+#[must_use]
+pub fn fixed_choice(local: &str, request: &PlacementRequest) -> Option<Placement> {
+    let at = |host: &str, reason| {
+        Some(Placement {
+            host: host.to_owned(),
+            reason,
+        })
+    };
+    if let Some(host) = &request.explicit {
+        return at(host, PlacementReason::Explicit);
+    }
+    if let Some(host) = &request.running_on {
+        return at(host, PlacementReason::AlreadyRunning);
+    }
+    if let Some(host) = &request.pinned {
+        return at(host, PlacementReason::Pinned);
+    }
+    if !request.tied.is_empty() {
+        return at(
+            local,
+            PlacementReason::HostTied {
+                constraints: request.tied.clone(),
+            },
+        );
+    }
+    if request.sync_unavailable {
+        return at(local, PlacementReason::SyncUnavailable);
+    }
+    None
+}
+
+/// Rule 5: the local host if it has room, otherwise the best-scoring host that answered.
+/// Ties keep the local host, then config order.
+#[must_use]
+pub fn by_score(local: &str, reports: &[HostReport], policy: &PlacementPolicy) -> Placement {
+    let score_of = |report: &HostReport| match report {
+        HostReport::Available { score, .. } => Some(*score),
+        HostReport::Unavailable { .. } => None,
+    };
+    let local_score = reports
+        .iter()
+        .find(|report| report.name() == local)
+        .and_then(score_of)
+        .unwrap_or(0);
+    if local_score >= policy.prefer_local_above {
+        return Placement {
+            host: local.to_owned(),
+            reason: PlacementReason::LocalPreferred {
+                local_score,
+                threshold: policy.prefer_local_above,
+            },
+        };
+    }
+    let mut best = (local, local_score);
+    for report in reports {
+        if let Some(score) = score_of(report)
+            && score > best.1
+        {
+            best = (report.name(), score);
+        }
+    }
+    Placement {
+        host: best.0.to_owned(),
+        reason: PlacementReason::BestScore {
+            score: best.1,
+            local_score,
+        },
+    }
 }
 
 /// `part / total` clamped to 0..=1; 0 if the total is 0.
@@ -127,6 +266,119 @@ mod tests {
         m.memory.total_mb = 0;
         m.disk.total_gb = 0;
         assert_eq!(score(&m, &PlacementPolicy::default()), 0);
+    }
+
+    fn available(name: &str, score: u8) -> HostReport {
+        HostReport::Available {
+            name: name.into(),
+            score,
+            metrics: metrics(0.0, 16_000, 100),
+        }
+    }
+
+    fn down(name: &str) -> HostReport {
+        HostReport::Unavailable {
+            name: name.into(),
+            reason: "timeout".into(),
+        }
+    }
+
+    #[test]
+    fn fixed_rules_apply_in_order() {
+        let all = PlacementRequest {
+            explicit: Some("gamma".into()),
+            running_on: Some("beta".into()),
+            pinned: Some("delta".into()),
+            tied: vec!["db uses network_mode: host".into()],
+            sync_unavailable: true,
+        };
+        let host = |request: &PlacementRequest| fixed_choice("alpha", request).map(|p| p.host);
+        assert_eq!(host(&all).as_deref(), Some("gamma"));
+        let request = PlacementRequest {
+            explicit: None,
+            ..all
+        };
+        assert_eq!(host(&request).as_deref(), Some("beta"));
+        let request = PlacementRequest {
+            running_on: None,
+            ..request
+        };
+        assert_eq!(host(&request).as_deref(), Some("delta"));
+        let request = PlacementRequest {
+            pinned: None,
+            ..request
+        };
+        let tied = fixed_choice("alpha", &request).unwrap();
+        assert_eq!(tied.host, "alpha");
+        assert!(matches!(tied.reason, PlacementReason::HostTied { .. }));
+        let request = PlacementRequest {
+            tied: vec![],
+            ..request
+        };
+        assert_eq!(
+            fixed_choice("alpha", &request).unwrap().reason,
+            PlacementReason::SyncUnavailable
+        );
+        assert_eq!(fixed_choice("alpha", &PlacementRequest::default()), None);
+    }
+
+    #[test]
+    fn stays_local_when_it_has_room() {
+        let placement = by_score(
+            "alpha",
+            &[available("alpha", 40), available("beta", 95)],
+            &PlacementPolicy::default(),
+        );
+        assert_eq!(placement.host, "alpha");
+        assert_eq!(
+            placement.reason,
+            PlacementReason::LocalPreferred {
+                local_score: 40,
+                threshold: 40
+            }
+        );
+    }
+
+    #[test]
+    fn goes_to_the_best_host_when_local_is_busy() {
+        let placement = by_score(
+            "alpha",
+            &[
+                available("alpha", 20),
+                down("gamma"),
+                available("beta", 90),
+                available("delta", 90),
+            ],
+            &PlacementPolicy::default(),
+        );
+        assert_eq!(placement.host, "beta");
+        assert_eq!(
+            placement.reason,
+            PlacementReason::BestScore {
+                score: 90,
+                local_score: 20
+            }
+        );
+    }
+
+    #[test]
+    fn stays_local_when_no_other_host_is_better() {
+        let placement = by_score(
+            "alpha",
+            &[available("alpha", 10), available("beta", 10), down("gamma")],
+            &PlacementPolicy::default(),
+        );
+        assert_eq!(placement.host, "alpha");
+    }
+
+    #[test]
+    fn reason_serializes_with_a_kind_tag() {
+        let json = serde_json::to_string(&PlacementReason::BestScore {
+            score: 90,
+            local_score: 20,
+        })
+        .unwrap();
+        assert_eq!(json, r#"{"kind":"best_score","score":90,"local_score":20}"#);
     }
 
     #[test]
