@@ -2,8 +2,9 @@
 //! (ADR 0007, flow `tunnels.md`).
 //!
 //! It reconciles instead of tracking events: the desired tunnels are recomputed from the
-//! Docker labels of every host (ADR 0004) every [`RECONCILE_EVERY`] and whenever `sf up` or
-//! `sf down` asks for it, so a restarted daemon rebuilds everything by itself.
+//! Docker labels of every host (ADR 0004) every [`RECONCILE_EVERY`] while tunnels exist
+//! (every [`IDLE_RECONCILE_EVERY`] otherwise) and whenever `sf up` or `sf down` asks for it,
+//! so a restarted daemon rebuilds everything by itself.
 
 pub mod client;
 pub mod install;
@@ -13,7 +14,7 @@ mod tunnels;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anyhow::Context;
 use softflow_core::error::ErrorCode;
@@ -28,8 +29,11 @@ use crate::config::Config;
 use crate::error::fail;
 use crate::inventory;
 
-/// How often the desired tunnels are recomputed from the hosts.
+/// How often the desired tunnels are recomputed from the hosts while tunnels exist.
 const RECONCILE_EVERY: Duration = Duration::from_secs(10);
+/// How often they are recomputed while there are no tunnels: `sf up` / `sf down` trigger a
+/// reconcile on demand, so idle polling only catches stacks started some other way.
+const IDLE_RECONCILE_EVERY: Duration = Duration::from_secs(60);
 /// How often tunnel processes are checked and failed ones retried.
 const REFRESH_EVERY: Duration = Duration::from_secs(1);
 
@@ -58,11 +62,18 @@ pub async fn run(config_path: Option<&Path>) -> anyhow::Result<()> {
     let background = tokio::spawn(async move {
         let mut reconcile = tokio::time::interval(RECONCILE_EVERY);
         let mut refresh = tokio::time::interval(REFRESH_EVERY);
+        let mut last_reconcile: Option<Instant> = None;
         loop {
             tokio::select! {
                 _ = reconcile.tick() => {
-                    if let Err(err) = reconcile_now(loop_config.as_deref(), &loop_manager).await {
-                        tracing::warn!("reconcile failed: {err:#}");
+                    let idle = loop_manager.lock().await.specs().is_empty();
+                    let due = last_reconcile
+                        .is_none_or(|last| !idle || last.elapsed() >= IDLE_RECONCILE_EVERY);
+                    if due {
+                        if let Err(err) = reconcile_now(loop_config.as_deref(), &loop_manager).await {
+                            tracing::warn!("reconcile failed: {err:#}");
+                        }
+                        last_reconcile = Some(Instant::now());
                     }
                 }
                 _ = refresh.tick() => loop_manager.lock().await.refresh().await,

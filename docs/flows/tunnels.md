@@ -14,7 +14,8 @@ missing and closes what is no longer needed.
 
 It reconciles:
 
-- every 10 s;
+- every 10 s while it has tunnels, every 60 s when it has none (idle polling only catches
+  stacks started without `sf`, so it stays cheap);
 - right away when `sf up` or `sf down` asks for it (request over the Unix socket).
 
 A restarted daemon therefore rebuilds every tunnel by itself.
