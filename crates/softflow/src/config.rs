@@ -8,6 +8,8 @@ use anyhow::{Context, bail};
 use serde::Deserialize;
 use softflow_core::placement::PlacementPolicy;
 
+use crate::adapters::docker::DockerTarget;
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
@@ -30,6 +32,8 @@ pub struct HostConfig {
     /// SSH no interactivas no cargan el PATH del usuario, así que `sf` a secas no se encuentra.
     #[serde(default = "default_sf_path")]
     pub sf_path: String,
+    /// Docker context used to reach this host's engine. Defaults to `name` for remote hosts.
+    pub docker_context: Option<String>,
 }
 
 fn default_sf_path() -> String {
@@ -39,6 +43,15 @@ fn default_sf_path() -> String {
 impl HostConfig {
     pub fn ssh_target(&self) -> &str {
         self.ssh.as_deref().unwrap_or(&self.name)
+    }
+
+    /// Docker engine of this host: the local one, or its Docker context.
+    pub fn docker_target(&self) -> DockerTarget {
+        if self.local {
+            DockerTarget::local()
+        } else {
+            DockerTarget::context(self.docker_context.as_deref().unwrap_or(&self.name))
+        }
     }
 }
 
@@ -93,6 +106,7 @@ impl Config {
                 local: true,
                 ssh: None,
                 sf_path: default_sf_path(),
+                docker_context: None,
             }],
         }
     }
@@ -135,6 +149,20 @@ mod tests {
         .unwrap();
         assert_eq!(config.hosts[1].ssh_target(), "notebook");
         assert_eq!(config.hosts[1].sf_path, "~/.cargo/bin/sf");
+    }
+
+    #[test]
+    fn docker_target_is_local_or_context() {
+        let config = Config::parse(
+            "[[hosts]]\nname = \"a\"\nlocal = true\n[[hosts]]\nname = \"b\"\n[[hosts]]\nname = \"c\"\ndocker_context = \"ctx\"\n",
+        )
+        .unwrap();
+        assert_eq!(config.hosts[0].docker_target(), DockerTarget::local());
+        assert_eq!(config.hosts[1].docker_target(), DockerTarget::context("b"));
+        assert_eq!(
+            config.hosts[2].docker_target(),
+            DockerTarget::context("ctx")
+        );
     }
 
     #[test]

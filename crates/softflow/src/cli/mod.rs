@@ -1,6 +1,7 @@
-//! Punto de entrada del CLI: parseo de argumentos y despacho de comandos.
+//! CLI entry point: argument parsing and command dispatch.
 
 mod hosts;
+mod ls;
 mod output;
 mod probe;
 
@@ -31,14 +32,18 @@ enum Command {
     Probe,
     /// Estado y puntaje de todas las máquinas configuradas.
     Hosts,
+    /// Stacks manejados por softflow y en qué máquina corren.
+    Ls,
 }
 
-/// Ejecuta el comando pedido y devuelve el código de salida.
+/// Runs the requested command and returns the process exit code.
 pub async fn run() -> ExitCode {
     let cli = Cli::parse();
+    let config = cli.config.as_deref();
     let result = match cli.command {
         Command::Probe => probe::run(cli.json).await,
-        Command::Hosts => hosts::run(cli.json, cli.config.as_deref()).await,
+        Command::Hosts => hosts::run(cli.json, config).await,
+        Command::Ls => ls::run(cli.json, config).await,
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
