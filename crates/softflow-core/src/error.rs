@@ -31,6 +31,10 @@ pub enum ErrorCode {
     DockerUnavailable,
     /// A Docker or Compose command failed.
     DockerFailed,
+    /// Code sync is needed but the `mutagen` CLI could not be run.
+    SyncUnavailable,
+    /// A Mutagen command failed or the first sync did not finish.
+    SyncFailed,
     /// Anything else.
     Internal,
 }
@@ -51,6 +55,8 @@ impl ErrorCode {
             Self::HostsUnreachable => "hosts_unreachable",
             Self::DockerUnavailable => "docker_unavailable",
             Self::DockerFailed => "docker_failed",
+            Self::SyncUnavailable => "sync_unavailable",
+            Self::SyncFailed => "sync_failed",
             Self::Internal => "internal",
         }
     }
@@ -80,6 +86,8 @@ mod tests {
             ErrorCode::HostsUnreachable,
             ErrorCode::DockerUnavailable,
             ErrorCode::DockerFailed,
+            ErrorCode::SyncUnavailable,
+            ErrorCode::SyncFailed,
             ErrorCode::Internal,
         ] {
             let json = serde_json::to_string(&code).unwrap();
