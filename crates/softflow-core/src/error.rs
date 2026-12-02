@@ -35,6 +35,13 @@ pub enum ErrorCode {
     SyncUnavailable,
     /// A Mutagen command failed or the first sync did not finish.
     SyncFailed,
+    /// `sf move` must run on the host the stack was started from (its `softflow.origin`).
+    NotOrigin,
+    /// `sf move` would overwrite volumes that already exist on the target host.
+    VolumeExists,
+    /// `sf move` failed copying data or starting the stack on the target; the stack was
+    /// started again on its original host.
+    MoveFailed,
     /// Anything else.
     Internal,
 }
@@ -57,6 +64,9 @@ impl ErrorCode {
             Self::DockerFailed => "docker_failed",
             Self::SyncUnavailable => "sync_unavailable",
             Self::SyncFailed => "sync_failed",
+            Self::NotOrigin => "not_origin",
+            Self::VolumeExists => "volume_exists",
+            Self::MoveFailed => "move_failed",
             Self::Internal => "internal",
         }
     }
@@ -88,6 +98,9 @@ mod tests {
             ErrorCode::DockerFailed,
             ErrorCode::SyncUnavailable,
             ErrorCode::SyncFailed,
+            ErrorCode::NotOrigin,
+            ErrorCode::VolumeExists,
+            ErrorCode::MoveFailed,
             ErrorCode::Internal,
         ] {
             let json = serde_json::to_string(&code).unwrap();
