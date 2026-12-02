@@ -8,6 +8,7 @@ use softflow_core::SCHEMA_VERSION;
 use softflow_core::error::ErrorCode;
 
 use super::output::print_json;
+use super::sync;
 use crate::adapters::compose::{self, ComposeInvocation, discover_files};
 use crate::config::Config;
 use crate::daemon::client;
@@ -32,6 +33,8 @@ struct DownOutput {
     schema_version: u32,
     project: String,
     hosts: Vec<String>,
+    /// Code sync sessions paused (they resume on the next `sf up` to the same host).
+    paused_syncs: Vec<String>,
 }
 
 pub async fn run(json: bool, config_path: Option<&Path>, args: &DownArgs) -> anyhow::Result<()> {
@@ -77,8 +80,13 @@ pub async fn run(json: bool, config_path: Option<&Path>, args: &DownArgs) -> any
     // Close the stack's tunnels now instead of waiting for the next reconcile.
     // No daemon means no tunnels to close.
     let local = config.local_host().name.clone();
+    let mut paused_syncs = Vec::new();
     if hosts.iter().any(|host| *host != local) {
         let _ = client::request(Request::Reconcile).await;
+        // Stop syncing code nobody runs; the session resumes on the next `sf up` (flow `sync.md`).
+        paused_syncs = sync::pause_project(&project)
+            .await
+            .with_context(|| format!("{project} stopped, but its code sync could not be paused"))?;
     }
 
     if json {
@@ -86,9 +94,13 @@ pub async fn run(json: bool, config_path: Option<&Path>, args: &DownArgs) -> any
             schema_version: SCHEMA_VERSION,
             project,
             hosts,
+            paused_syncs,
         });
     }
     println!("{project} stopped on {}", hosts.join(", "));
+    if !paused_syncs.is_empty() {
+        println!("  code sync paused ({})", paused_syncs.join(", "));
+    }
     Ok(())
 }
 

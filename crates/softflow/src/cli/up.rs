@@ -1,19 +1,23 @@
 //! `sf up`: start the compose project of the current directory on a host, with
 //! `softflow.*` labels (flow `up.md`). The host is chosen with `--on` (default: local);
-//! a remote stack gets tunnels to `localhost` from `sf daemon`. Code sync comes in phase 4.
+//! a remote stack gets its code synced with Mutagen (flow `sync.md`) and tunnels to
+//! `localhost` from `sf daemon`.
 
 use std::path::{Path, PathBuf};
 
 use anyhow::Context;
 use serde::Serialize;
 use softflow_core::SCHEMA_VERSION;
+use softflow_core::compose::ComposeProject;
 use softflow_core::error::ErrorCode;
 use softflow_core::stack::stack_labels;
+use softflow_core::sync::plan_sync;
 use softflow_core::tunnel::{TunnelState, TunnelStatus};
 
 use super::output::print_json;
+use super::sync;
 use crate::adapters::compose::{ComposeInvocation, discover_files};
-use crate::config::Config;
+use crate::config::{Config, HostConfig};
 use crate::daemon::client;
 use crate::daemon::protocol::Request;
 use crate::error::fail;
@@ -33,6 +37,9 @@ pub struct UpArgs {
     /// Start on a remote host even if the stack is tied to the local host.
     #[arg(long)]
     force: bool,
+    /// Do not sync the project folder to a remote host (its files must already be there).
+    #[arg(long)]
+    no_sync: bool,
     /// Extra arguments for `docker compose up` (after `--`).
     #[arg(last = true)]
     compose_args: Vec<String>,
@@ -44,9 +51,18 @@ struct UpOutput {
     project: String,
     host: String,
     ports: Vec<u16>,
+    /// Code sync to the host (only for a remote stack that bind-mounts project files).
+    sync: Option<UpSync>,
     /// Tunnels to `localhost` for this stack (only when it runs on another host).
     tunnels: Vec<TunnelStatus>,
     warnings: Vec<String>,
+}
+
+#[derive(Debug, Serialize)]
+struct UpSync {
+    session: String,
+    root: String,
+    state: String,
 }
 
 pub async fn run(json: bool, config_path: Option<&Path>, args: &UpArgs) -> anyhow::Result<()> {
@@ -81,15 +97,6 @@ pub async fn run(json: bool, config_path: Option<&Path>, args: &UpArgs) -> anyho
                 ),
             ));
         }
-        if !project.bind_mounts().is_empty() {
-            warnings.push(format!(
-                "{} bind-mounts local folders: code sync is not implemented yet, so {} needs \
-                 the same files at {}",
-                project.name,
-                target.name,
-                dir.display()
-            ));
-        }
     }
 
     // Do not start the same project on a second host.
@@ -106,6 +113,12 @@ pub async fn run(json: bool, config_path: Option<&Path>, args: &UpArgs) -> anyho
             ),
         ));
     }
+
+    let sync_status = if target.local {
+        None
+    } else {
+        sync_code(&project, target, &dir, args.no_sync, &mut warnings).await?
+    };
 
     let labels = stack_labels(&project.name, &local.name, &dir.display().to_string());
     let override_file = std::env::temp_dir().join(format!("softflow-{}-labels.yaml", project.name));
@@ -126,36 +139,100 @@ pub async fn run(json: bool, config_path: Option<&Path>, args: &UpArgs) -> anyho
         Vec::new()
     };
 
+    let output = UpOutput {
+        schema_version: SCHEMA_VERSION,
+        project: project.name,
+        host: target.name.clone(),
+        ports,
+        sync: sync_status,
+        tunnels,
+        warnings,
+    };
     if json {
-        return print_json(&UpOutput {
-            schema_version: SCHEMA_VERSION,
-            project: project.name,
-            host: target.name.clone(),
-            ports,
-            tunnels,
-            warnings,
-        });
+        return print_json(&output);
     }
-    let ports_text = if ports.is_empty() {
+    print_text(&output);
+    Ok(())
+}
+
+fn print_text(output: &UpOutput) {
+    let ports_text = if output.ports.is_empty() {
         "no published ports".to_owned()
     } else {
-        ports
+        output
+            .ports
             .iter()
             .map(u16::to_string)
             .collect::<Vec<_>>()
             .join(", ")
     };
-    println!("{} running on {} ({ports_text})", project.name, target.name);
-    for tunnel in tunnels.iter().filter(|t| t.state != TunnelState::Failed) {
+    println!(
+        "{} running on {} ({ports_text})",
+        output.project, output.host
+    );
+    if let Some(synced) = &output.sync {
+        println!(
+            "  {} synced to {} ({})",
+            synced.root, output.host, synced.state
+        );
+    }
+    for tunnel in output
+        .tunnels
+        .iter()
+        .filter(|t| t.state != TunnelState::Failed)
+    {
         println!(
             "  localhost:{} -> {}:{}",
             tunnel.spec.port, tunnel.spec.host, tunnel.spec.port
         );
     }
-    for warning in &warnings {
+    for warning in &output.warnings {
         eprintln!("warning: {warning}");
     }
-    Ok(())
+}
+
+/// Bind-mounted code must exist, current, at the same path on the remote host (ADR 0006):
+/// syncs the project folder with Mutagen before the stack starts.
+async fn sync_code(
+    project: &ComposeProject,
+    target: &HostConfig,
+    dir: &Path,
+    no_sync: bool,
+    warnings: &mut Vec<String>,
+) -> anyhow::Result<Option<UpSync>> {
+    let binds = project.bind_mounts();
+    let root = dir.display().to_string();
+    let plan = plan_sync(
+        &project.name,
+        &target.name,
+        target.ssh_target(),
+        &root,
+        &binds,
+    );
+    for bind in &plan.outside {
+        warnings.push(format!(
+            "{} bind-mounts {}, outside {root}: it is not synced, so {} needs it at the same path",
+            bind.service, bind.source, target.name
+        ));
+    }
+    if no_sync {
+        if !binds.is_empty() {
+            warnings.push(format!(
+                "--no-sync: {} must already have the bind-mounted files at the same paths",
+                target.name
+            ));
+        }
+        return Ok(None);
+    }
+    let Some(spec) = plan.spec else {
+        return Ok(None);
+    };
+    let state = sync::ensure(&spec).await?;
+    Ok(Some(UpSync {
+        session: spec.name,
+        root: spec.root,
+        state,
+    }))
 }
 
 /// Asks `sf daemon` to reconcile now and returns this project's tunnels, pushing a warning

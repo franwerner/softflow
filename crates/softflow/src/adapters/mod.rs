@@ -4,4 +4,5 @@
 pub mod compose;
 pub mod docker;
 pub mod metrics;
+pub mod mutagen;
 pub mod ssh;

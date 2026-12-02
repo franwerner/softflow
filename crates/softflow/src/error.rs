@@ -4,6 +4,7 @@ use softflow_core::error::ErrorCode;
 
 use crate::adapters::compose::ComposeError;
 use crate::adapters::docker::DockerError;
+use crate::adapters::mutagen::SyncError;
 
 /// An error with an explicit code, raised by commands and config loading.
 #[derive(Debug, thiserror::Error)]
@@ -37,6 +38,14 @@ pub fn code_of(err: &anyhow::Error) -> ErrorCode {
         }
         if let Some(docker) = cause.downcast_ref::<DockerError>() {
             return docker_code(docker);
+        }
+        if let Some(sync) = cause.downcast_ref::<SyncError>() {
+            return match sync {
+                SyncError::Unavailable(_) => ErrorCode::SyncUnavailable,
+                SyncError::Timeout { .. } | SyncError::Failed { .. } | SyncError::Parse(_) => {
+                    ErrorCode::SyncFailed
+                }
+            };
         }
     }
     ErrorCode::Internal
@@ -85,6 +94,18 @@ mod tests {
             .context("cannot stop x on beta")
             .unwrap_err();
         assert_eq!(code_of(&timeout), ErrorCode::DockerUnavailable);
+
+        let no_mutagen = Err::<(), _>(SyncError::Unavailable(std::io::ErrorKind::NotFound.into()))
+            .context("cannot sync web")
+            .unwrap_err();
+        assert_eq!(code_of(&no_mutagen), ErrorCode::SyncUnavailable);
+
+        let flush: anyhow::Error = SyncError::Failed {
+            command: "sync flush".into(),
+            stderr: "connection lost".into(),
+        }
+        .into();
+        assert_eq!(code_of(&flush), ErrorCode::SyncFailed);
     }
 
     #[test]

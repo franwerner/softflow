@@ -5,6 +5,7 @@ mod hosts;
 mod ls;
 mod output;
 mod probe;
+mod sync;
 mod up;
 
 use std::path::PathBuf;
@@ -40,6 +41,8 @@ enum Command {
     Up(up::UpArgs),
     /// Stop a softflow stack wherever it runs.
     Down(down::DownArgs),
+    /// Code sync sessions (Mutagen) that keep remote stacks on the current code.
+    Sync(sync::SyncArgs),
     /// Run the daemon that forwards ports of remote stacks to localhost (foreground).
     Daemon(DaemonArgs),
 }
@@ -87,6 +90,7 @@ pub async fn run() -> ExitCode {
         Command::Ls => ls::run(cli.json, config).await,
         Command::Up(args) => up::run(cli.json, config, args).await,
         Command::Down(args) => down::run(cli.json, config, args).await,
+        Command::Sync(args) => sync::run(cli.json, config, args).await,
         Command::Daemon(DaemonArgs { action: None }) => crate::daemon::run(config).await,
         Command::Daemon(DaemonArgs {
             action: Some(DaemonAction::Install),
