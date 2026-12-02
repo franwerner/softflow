@@ -10,6 +10,7 @@ pub mod host;
 pub mod placement;
 pub mod ports;
 pub mod stack;
+pub mod tunnel;
 
 /// Schema version of the JSON outputs of `sf` (ADR 0011).
 pub const SCHEMA_VERSION: u32 = 1;
