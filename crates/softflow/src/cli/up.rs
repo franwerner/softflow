@@ -1,6 +1,6 @@
 //! `sf up`: start the compose project of the current directory on a host, with
-//! `softflow.*` labels (flow `up.md`). Phase 2: the host is chosen with `--on`
-//! (default: local); sync and tunnels come in phases 3 and 4.
+//! `softflow.*` labels (flow `up.md`). The host is chosen with `--on` (default: local);
+//! a remote stack gets tunnels to `localhost` from `sf daemon`. Code sync comes in phase 4.
 
 use std::path::{Path, PathBuf};
 
@@ -9,12 +9,15 @@ use serde::Serialize;
 use softflow_core::SCHEMA_VERSION;
 use softflow_core::error::ErrorCode;
 use softflow_core::stack::stack_labels;
+use softflow_core::tunnel::{TunnelState, TunnelStatus};
 
-use super::ls;
 use super::output::print_json;
 use crate::adapters::compose::{ComposeInvocation, discover_files};
 use crate::config::Config;
+use crate::daemon::client;
+use crate::daemon::protocol::Request;
 use crate::error::fail;
+use crate::inventory;
 
 #[derive(Debug, clap::Args)]
 pub struct UpArgs {
@@ -41,6 +44,8 @@ struct UpOutput {
     project: String,
     host: String,
     ports: Vec<u16>,
+    /// Tunnels to `localhost` for this stack (only when it runs on another host).
+    tunnels: Vec<TunnelStatus>,
     warnings: Vec<String>,
 }
 
@@ -85,14 +90,10 @@ pub async fn run(json: bool, config_path: Option<&Path>, args: &UpArgs) -> anyho
                 dir.display()
             ));
         }
-        warnings.push(format!(
-            "ports are published on {}, not on localhost (tunnels are not implemented yet)",
-            target.name
-        ));
     }
 
     // Do not start the same project on a second host.
-    let (stacks, _) = ls::collect(&config).await?;
+    let (stacks, _) = inventory::collect(&config).await?;
     if let Some(running) = stacks
         .iter()
         .find(|stack| stack.project == project.name && stack.host != target.name)
@@ -117,12 +118,21 @@ pub async fn run(json: bool, config_path: Option<&Path>, args: &UpArgs) -> anyho
     result?;
 
     let ports: Vec<u16> = project.published_ports().iter().map(|p| p.port).collect();
+
+    // A remote stack answers on localhost through the daemon's tunnels (ADR 0007).
+    let tunnels = if !target.local && !ports.is_empty() {
+        open_tunnels(&project.name, &target.name, &mut warnings).await
+    } else {
+        Vec::new()
+    };
+
     if json {
         return print_json(&UpOutput {
             schema_version: SCHEMA_VERSION,
             project: project.name,
             host: target.name.clone(),
             ports,
+            tunnels,
             warnings,
         });
     }
@@ -136,8 +146,51 @@ pub async fn run(json: bool, config_path: Option<&Path>, args: &UpArgs) -> anyho
             .join(", ")
     };
     println!("{} running on {} ({ports_text})", project.name, target.name);
+    for tunnel in tunnels.iter().filter(|t| t.state != TunnelState::Failed) {
+        println!(
+            "  localhost:{} -> {}:{}",
+            tunnel.spec.port, tunnel.spec.host, tunnel.spec.port
+        );
+    }
     for warning in &warnings {
         eprintln!("warning: {warning}");
     }
     Ok(())
+}
+
+/// Asks `sf daemon` to reconcile now and returns this project's tunnels, pushing a warning
+/// for every port that is not forwarded to localhost.
+async fn open_tunnels(project: &str, host: &str, warnings: &mut Vec<String>) -> Vec<TunnelStatus> {
+    let response = match client::request(Request::Reconcile).await {
+        Ok(response) => response,
+        Err(err) => {
+            warnings.push(format!(
+                "{err}; until then the ports are reachable only on {host}"
+            ));
+            return Vec::new();
+        }
+    };
+    if let Some(error) = response.error {
+        warnings.push(format!("sf daemon could not reconcile tunnels: {error}"));
+    }
+    let tunnels: Vec<TunnelStatus> = response
+        .tunnels
+        .into_iter()
+        .filter(|tunnel| tunnel.spec.project == project)
+        .collect();
+    for tunnel in tunnels.iter().filter(|t| t.state == TunnelState::Failed) {
+        warnings.push(format!(
+            "tunnel for port {} failed: {} (localhost:{} is not forwarded)",
+            tunnel.spec.port,
+            tunnel.reason.as_deref().unwrap_or("unknown reason"),
+            tunnel.spec.port
+        ));
+    }
+    for conflict in response.conflicts.iter().filter(|c| c.project == project) {
+        warnings.push(format!(
+            "port {} is already forwarded for another stack; {project} is reachable only on {host}",
+            conflict.port
+        ));
+    }
+    tunnels
 }

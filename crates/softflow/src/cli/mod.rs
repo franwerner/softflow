@@ -40,6 +40,41 @@ enum Command {
     Up(up::UpArgs),
     /// Stop a softflow stack wherever it runs.
     Down(down::DownArgs),
+    /// Run the daemon that forwards ports of remote stacks to localhost (foreground).
+    Daemon(DaemonArgs),
+}
+
+#[derive(Debug, clap::Args)]
+struct DaemonArgs {
+    #[command(subcommand)]
+    action: Option<DaemonAction>,
+}
+
+#[derive(Debug, Subcommand)]
+enum DaemonAction {
+    /// Install `sf daemon` as a systemd user service and start it (re-run after updating sf).
+    Install,
+}
+
+#[derive(Debug, serde::Serialize)]
+struct InstallOutput {
+    schema_version: u32,
+    unit: String,
+}
+
+async fn install_daemon(json: bool) -> anyhow::Result<()> {
+    let unit = crate::daemon::install::install().await?;
+    if json {
+        return output::print_json(&InstallOutput {
+            schema_version: softflow_core::SCHEMA_VERSION,
+            unit: unit.display().to_string(),
+        });
+    }
+    println!(
+        "sf daemon installed and started ({}). Logs: journalctl --user -u softflow -f",
+        unit.display()
+    );
+    Ok(())
 }
 
 /// Runs the requested command and returns the process exit code.
@@ -52,6 +87,10 @@ pub async fn run() -> ExitCode {
         Command::Ls => ls::run(cli.json, config).await,
         Command::Up(args) => up::run(cli.json, config, args).await,
         Command::Down(args) => down::run(cli.json, config, args).await,
+        Command::Daemon(DaemonArgs { action: None }) => crate::daemon::run(config).await,
+        Command::Daemon(DaemonArgs {
+            action: Some(DaemonAction::Install),
+        }) => install_daemon(cli.json).await,
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,

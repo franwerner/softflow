@@ -1,0 +1,161 @@
+//! `sf daemon`: keeps SSH tunnels so stacks running on other hosts answer on `localhost`
+//! (ADR 0007, flow `tunnels.md`).
+//!
+//! It reconciles instead of tracking events: the desired tunnels are recomputed from the
+//! Docker labels of every host (ADR 0004) every [`RECONCILE_EVERY`] and whenever `sf up` or
+//! `sf down` asks for it, so a restarted daemon rebuilds everything by itself.
+
+pub mod client;
+pub mod install;
+pub mod protocol;
+mod tunnels;
+
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Duration;
+
+use anyhow::Context;
+use softflow_core::error::ErrorCode;
+use softflow_core::tunnel::desired_tunnels;
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::net::{UnixListener, UnixStream};
+use tokio::sync::Mutex;
+
+use self::protocol::{Request, Response, socket_path};
+use self::tunnels::TunnelManager;
+use crate::config::Config;
+use crate::error::fail;
+use crate::inventory;
+
+/// How often the desired tunnels are recomputed from the hosts.
+const RECONCILE_EVERY: Duration = Duration::from_secs(10);
+/// How often tunnel processes are checked and failed ones retried.
+const REFRESH_EVERY: Duration = Duration::from_secs(1);
+
+type Shared = Arc<Mutex<TunnelManager>>;
+
+/// Runs the daemon in the foreground until Ctrl+C / SIGTERM.
+pub async fn run(config_path: Option<&Path>) -> anyhow::Result<()> {
+    let socket = socket_path();
+    if UnixStream::connect(&socket).await.is_ok() {
+        return Err(fail(
+            ErrorCode::Internal,
+            format!("sf daemon is already running ({})", socket.display()),
+        ));
+    }
+    let _ = std::fs::remove_file(&socket);
+    let listener = UnixListener::bind(&socket)
+        .with_context(|| format!("cannot listen on {}", socket.display()))?;
+    tracing::info!(socket = %socket.display(), "sf daemon started");
+
+    let config_path: Option<PathBuf> = config_path.map(Path::to_path_buf);
+    let manager: Shared = Arc::new(Mutex::new(TunnelManager::default()));
+
+    // Background loop: periodic reconcile plus frequent refresh of the ssh processes.
+    let loop_manager = manager.clone();
+    let loop_config = config_path.clone();
+    let background = tokio::spawn(async move {
+        let mut reconcile = tokio::time::interval(RECONCILE_EVERY);
+        let mut refresh = tokio::time::interval(REFRESH_EVERY);
+        loop {
+            tokio::select! {
+                _ = reconcile.tick() => {
+                    if let Err(err) = reconcile_now(loop_config.as_deref(), &loop_manager).await {
+                        tracing::warn!("reconcile failed: {err:#}");
+                    }
+                }
+                _ = refresh.tick() => loop_manager.lock().await.refresh().await,
+            }
+        }
+    });
+
+    let mut terminate = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
+    loop {
+        tokio::select! {
+            accepted = listener.accept() => {
+                let (stream, _) = accepted?;
+                let manager = manager.clone();
+                let config_path = config_path.clone();
+                tokio::spawn(async move {
+                    if let Err(err) = serve(stream, config_path.as_deref(), &manager).await {
+                        tracing::warn!("client error: {err:#}");
+                    }
+                });
+            }
+            _ = tokio::signal::ctrl_c() => break,
+            _ = terminate.recv() => break,
+        }
+    }
+
+    tracing::info!("sf daemon stopping");
+    background.abort();
+    manager.lock().await.shutdown().await;
+    let _ = std::fs::remove_file(&socket);
+    Ok(())
+}
+
+/// Recomputes the desired tunnels from the hosts and applies them.
+async fn reconcile_now(config_path: Option<&Path>, manager: &Shared) -> anyhow::Result<()> {
+    let config = Config::load(config_path)?;
+    let local = config.local_host().name.clone();
+    let (stacks, errors) = inventory::collect(&config).await?;
+    let (mut desired, conflicts) = desired_tunnels(&local, &stacks);
+
+    // A host that did not answer keeps its tunnels: a network hiccup must not close them.
+    let unreachable: BTreeSet<&str> = errors.iter().map(|e| e.host.as_str()).collect();
+    let mut manager = manager.lock().await;
+    for spec in manager.specs() {
+        if unreachable.contains(spec.host.as_str()) && !desired.contains(&spec) {
+            desired.push(spec);
+        }
+    }
+
+    let mut with_targets = Vec::with_capacity(desired.len());
+    for spec in desired {
+        let target = config.host(&spec.host)?.ssh_target().to_owned();
+        with_targets.push((spec, target));
+    }
+    manager.apply(with_targets, conflicts).await;
+    Ok(())
+}
+
+/// Serves one client connection: one request line, one response line.
+async fn serve(
+    stream: UnixStream,
+    config_path: Option<&Path>,
+    manager: &Shared,
+) -> anyhow::Result<()> {
+    let (reader, mut writer) = stream.into_split();
+    let mut line = String::new();
+    BufReader::new(reader).read_line(&mut line).await?;
+    let request: Request = serde_json::from_str(&line)?;
+
+    let mut error = None;
+    if let Request::Reconcile = request {
+        if let Err(err) = reconcile_now(config_path, manager).await {
+            error = Some(format!("{err:#}"));
+        }
+        // Give new ssh processes time to forward the port (or fail) before answering.
+        for _ in 0..30 {
+            let mut manager = manager.lock().await;
+            manager.refresh().await;
+            if !manager.settling() {
+                break;
+            }
+            drop(manager);
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    }
+
+    let (tunnels, conflicts) = manager.lock().await.statuses();
+    let response = Response {
+        tunnels,
+        conflicts,
+        error,
+    };
+    let mut out = serde_json::to_string(&response)?;
+    out.push('\n');
+    writer.write_all(out.as_bytes()).await?;
+    Ok(())
+}

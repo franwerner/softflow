@@ -7,11 +7,13 @@ use serde::Serialize;
 use softflow_core::SCHEMA_VERSION;
 use softflow_core::error::ErrorCode;
 
-use super::ls;
 use super::output::print_json;
 use crate::adapters::compose::{self, ComposeInvocation, discover_files};
 use crate::config::Config;
+use crate::daemon::client;
+use crate::daemon::protocol::Request;
 use crate::error::fail;
+use crate::inventory;
 
 #[derive(Debug, clap::Args)]
 pub struct DownArgs {
@@ -39,7 +41,7 @@ pub async fn run(json: bool, config_path: Option<&Path>, args: &DownArgs) -> any
         None => project_of_current_dir(&args.files).await?,
     };
 
-    let (stacks, errors) = ls::collect(&config).await?;
+    let (stacks, errors) = inventory::collect(&config).await?;
     let hosts: Vec<String> = stacks
         .iter()
         .filter(|stack| stack.project == project)
@@ -70,6 +72,13 @@ pub async fn run(json: bool, config_path: Option<&Path>, args: &DownArgs) -> any
         compose::down(&host.docker_target(), &project, &args.compose_args)
             .await
             .with_context(|| format!("cannot stop {project} on {host_name}"))?;
+    }
+
+    // Close the stack's tunnels now instead of waiting for the next reconcile.
+    // No daemon means no tunnels to close.
+    let local = config.local_host().name.clone();
+    if hosts.iter().any(|host| *host != local) {
+        let _ = client::request(Request::Reconcile).await;
     }
 
     if json {
