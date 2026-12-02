@@ -4,9 +4,11 @@
 
 #![deny(clippy::print_stdout, clippy::print_stderr)]
 
+pub mod compose;
 pub mod host;
 pub mod placement;
 pub mod ports;
+pub mod stack;
 
 /// Versión del esquema de las salidas JSON de `sf` (ADR 0011).
 pub const SCHEMA_VERSION: u32 = 1;
