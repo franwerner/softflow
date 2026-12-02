@@ -5,11 +5,14 @@ one's free resources, without your apps noticing: everything keeps responding on
 `localhost`.
 
 ```
-sf up        # starts the project's compose on the host with the most free resources
-sf ls        # which stack runs where
-sf down      # stops the stack and closes its tunnels
-sf hosts     # CPU / RAM / disk of each host
+sf hosts               # CPU / RAM / disk and a score per host
+sf up --on <host>      # starts the project's compose on that host (default: local)
+sf ls                  # which stack runs where, and its tunnel state
+sf down                # stops the stack and closes its tunnels
+sf daemon install      # once per machine: forwards ports of remote stacks to localhost
 ```
+
+Automatic host choice (`sf up` without `--on`) arrives in phase 5.
 
 ## How it works (summary)
 

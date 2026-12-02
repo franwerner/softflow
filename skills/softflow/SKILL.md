@@ -25,6 +25,7 @@ machine reached over SSH) and tracks them with `softflow.*` Docker labels. Alway
 | `sf up --json [--on <host>] [-f file] [-p name] [-- <compose up args>]` | Starts the compose project of the **current directory** on `<host>` (default: local). |
 | `sf down --json [project] [-- <compose down args>]` | Stops a stack wherever it runs. Without `project`, uses the current directory's. |
 | `sf probe --json` | Metrics of the local machine only. |
+| `sf daemon install --json` | Installs and starts the daemon that forwards ports of remote stacks to `localhost` (systemd user service). Needed once per machine. |
 
 Run `sf up` from the project directory (where the compose file is). Host names come from
 `~/.config/softflow/softflow.toml` (`sf hosts` lists them).
@@ -32,9 +33,11 @@ Run `sf up` from the project directory (where the compose file is). Host names c
 ## Reading the JSON
 
 - Success: exit code `0` and a JSON object on stdout.
-  - `sf up` → `{ "schema_version", "project", "host", "ports": [..], "warnings": [..] }`
+  - `sf up` → `{ "schema_version", "project", "host", "ports": [..], "tunnels": [{ "port", "host", "project", "state", "reason" }], "warnings": [..] }`
+    — `state` is `active`, `starting` or `failed`; an active tunnel means `localhost:<port>` reaches the stack.
   - `sf down` → `{ "schema_version", "project", "hosts": [..] }`
-  - `sf ls` → `{ "schema_version", "stacks": [{ "project", "host", "running", "total", "ports", "origin", "path" }], "errors": [{ "host", "reason" }] }`
+  - `sf ls` → `{ "schema_version", "stacks": [{ "project", "host", "running", "total", "ports", "origin", "path", "tunnel" }], "errors": [{ "host", "reason" }] }`
+    — `tunnel` is `active`, `starting`, `failed`, `missing`, `no_daemon`, or `null` for stacks that do not need one.
   - `sf hosts` → `{ "schema_version", "hosts": [{ "status": "available", "name", "score", "metrics" } | { "status": "unavailable", "name", "reason" }] }`
 - Failure: exit code `1` and `{ "schema_version", "error": { "code", "message" } }` on stdout.
   Branch on `code`, not on the message text:
@@ -63,6 +66,8 @@ Run `sf up` from the project directory (where the compose file is). Host names c
   refused on remote hosts. Only add `--force` if the user explicitly asks.
 - Never pass `-v` to `sf down` (`sf down -- -v`) unless the user explicitly asks: it deletes
   the stack's volumes and data.
-- Current limitations (until later phases): ports of a stack on a remote host are reachable
-  on that host, not yet on `localhost`; code is not synced automatically, so bind mounts on
-  a remote host need the same files at the same path.
+- A stack on a remote host answers on `localhost:<port>` only while its tunnel is `active`.
+  If `sf ls` says `no_daemon`, run `sf daemon install`. If a tunnel is `failed` because the
+  local port is in use, tell the user which port and process conflict.
+- Current limitation (until phase 4): code is not synced automatically, so bind mounts on a
+  remote host need the same files at the same path.

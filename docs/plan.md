@@ -9,7 +9,8 @@ Phases in order. Each one ends with something usable and its "done" criteria.
 | 0 | Done: Windows host with WSL2 Ubuntu, Docker and sshd on 2222; reachable over LAN and Tailscale. |
 | 1 | Done. |
 | 2 | Done: a stack started with `sf up --on <remote>`, listed by `sf ls` and stopped with `sf down`. The agent skill exists. |
-| 3–7 | Not started. |
+| 3 | Done: `sf daemon` (systemd user service via `sf daemon install`) reconciles `ssh -L` tunnels; verified with a stack on a remote host answering on `localhost`, reconnection and port-in-use reporting. |
+| 4–7 | Not started. |
 
 ## Phase 0 — Prepare the Windows host
 

@@ -31,8 +31,15 @@ sequenceDiagram
 ## Example output
 
 ```
-PROJECT           HOST       SERVICES   PORTS                      TUNNEL
-shop-supabase     beta       8/8        52720, 52721, 52722        ok
-shop-ui           alpha      1/1        3000                       local
-api               alpha      2/2        55321                      local
+PROJECT           HOST       SERVICES   PORTS                  ORIGIN   TUNNEL
+shop-supabase     beta            8/8   52720, 52721, 52722    alpha    active
+shop-ui           alpha           1/1   3000                   alpha    -
+api               alpha           2/2   55321                  alpha    -
+```
+
+`TUNNEL` applies only to stacks running on another host that were launched from this one:
+`active`, `starting`, `failed`, `missing` or `no daemon` (see `tunnels.md`). In `--json` it
+is the `tunnel` field (`null` when it does not apply).
+
+```
 ```
