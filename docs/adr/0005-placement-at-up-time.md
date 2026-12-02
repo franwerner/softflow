@@ -20,4 +20,7 @@ unexpected outages.
 
 - Predictable behavior: a stack never moves on its own.
 - If a host becomes saturated later, `sf hosts` shows it and the user decides.
-- `sf up` may suggest another host if the preferred one is under pressure.
+- `sf up` explains every choice (`placement.reason`), so the user can see why a stack went
+  where it did and override it with `--on` or a `pin`.
+- Re-running `sf up` for a running stack keeps it on its host, even if another host now
+  scores higher.

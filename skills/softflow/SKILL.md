@@ -22,7 +22,7 @@ machine reached over SSH) and tracks them with `softflow.*` Docker labels. Alway
 |---|---|
 | `sf hosts --json` | CPU, RAM, disk, containers and a 0–100 score per host (higher = more free). |
 | `sf ls --json` | Stacks managed by softflow: project, host, running/total services, ports, origin. |
-| `sf up --json [--on <host>] [-f file] [-p name] [-- <compose up args>]` | Starts the compose project of the **current directory** on `<host>` (default: local). |
+| `sf up --json [--on <host>] [-f file] [-p name] [-- <compose up args>]` | Starts the compose project of the **current directory** on `<host>`; without `--on`, Softflow picks the host and says why in `placement`. |
 | `sf down --json [project] [-- <compose down args>]` | Stops a stack wherever it runs. Without `project`, uses the current directory's. |
 | `sf sync ls --json` | Code sync sessions (Mutagen) of remote stacks: project, host, root, state. |
 | `sf sync prune --json` | Removes paused sync sessions whose stack no longer exists. |
@@ -35,7 +35,7 @@ Run `sf up` from the project directory (where the compose file is). Host names c
 ## Reading the JSON
 
 - Success: exit code `0` and a JSON object on stdout.
-  - `sf up` → `{ "schema_version", "project", "host", "ports": [..], "sync": { "session", "root", "state" } | null, "tunnels": [{ "port", "host", "project", "state", "reason" }], "warnings": [..] }`
+  - `sf up` → `{ "schema_version", "project", "host", "placement": { "host", "reason": { "kind", .. } }, "ports": [..], "sync": { "session", "root", "state" } | null, "tunnels": [{ "port", "host", "project", "state", "reason" }], "warnings": [..] }`
     — tunnel `state` is `active`, `starting` or `failed`; an active tunnel means `localhost:<port>` reaches the stack.
     `sync` is set when the project folder was synced to a remote host.
   - `sf down` → `{ "schema_version", "project", "hosts": [..], "paused_syncs": [..] }`
@@ -65,6 +65,9 @@ Run `sf up` from the project directory (where the compose file is). Host names c
 
 ## Rules
 
+- Prefer plain `sf up` and let Softflow choose; tell the user where the stack went and the
+  `placement.reason` (e.g. `best_score`: the local machine was busy). Use `--on` only when
+  the user names a host.
 - Always read `warnings` after `sf up` and relay them to the user.
 - `sf up` refuses to start a project already running on another host: run `sf down` first
   if the user wants to move it.

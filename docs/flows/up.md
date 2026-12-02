@@ -44,14 +44,30 @@ sequenceDiagram
 
 ## Placement rules
 
-In order:
+In order (`core::placement`, `fixed_choice` then `by_score`):
 
 1. `--on <host>` wins.
-2. Project pinned in the config (`[projects.X] pin = "beta"`).
-3. Stack with host restrictions (`network_mode: host`, `devices`, GPU, mounting
+2. The project already runs on a host: it stays there (`sf up` updates it in place).
+3. Project pinned in the config (`[projects.X] pin = "beta"`).
+4. Stack with host restrictions (`network_mode: host`, `devices`, GPU, mounting
    `/var/run/docker.sock`): goes to the local host.
-4. Otherwise, the host with the highest score. If the local host scores ≥
-   `prefer_local_above` (default 40), the stack stays local to avoid unnecessary sync.
+5. The stack bind-mounts code and `mutagen` is not installed: stays local (it could not
+   be synced).
+6. Otherwise the hosts are probed (as in `sf hosts`). If the local host scores ≥
+   `prefer_local_above` (default 40), the stack stays local to avoid syncing code and
+   tunneling ports. If not, it goes to the host with the highest score; ties and hosts
+   that do not answer keep it local.
+
+Hosts are probed only when rule 6 is reached, so `sf up --on`, re-runs and constrained
+stacks start without waiting for SSH.
+
+The decision is always explained: on stderr as `<project> -> <host>: <reason>`, and in
+`--json` as `placement: { host, reason: { kind, ... } }`, with `kind` one of `explicit`,
+`already_running`, `pinned`, `host_tied`, `sync_unavailable`, `local_preferred`
+(`local_score`, `threshold`) or `best_score` (`score`, `local_score`).
+
+A stack tied to the local host is refused on another host (`host_tied`) unless `--force`
+is passed, whether the host came from `--on` or from a pin.
 
 ## Labels added
 
