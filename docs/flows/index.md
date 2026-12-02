@@ -13,4 +13,4 @@ flow in the same commit.
 | [`tunnels.md`](tunnels.md) | Lifecycle of tunnels in `sf daemon`: open, watch, reconnect, and close. |
 | [`sync.md`](sync.md) | Lifecycle of a Mutagen sync session per project: create, wait for the first sync, pause, and terminate. |
 | [`setup-windows-host.md`](setup-windows-host.md) | Phase 0: prepare a Windows host (WSL2, Docker Engine, sshd, mirrored networking, Mutagen, `sf`). |
-| [`move.md`](move.md) | `sf move` (phase 6): explicitly move a stack with volumes from one host to another. |
+| [`move.md`](move.md) | `sf move`: explicitly move a stack with its named volumes to another host, with rollback, `--overwrite-volumes` and `--cleanup`. |

@@ -27,4 +27,7 @@ code `2` and are not JSON.
 | `docker_failed` | A Docker or Compose command failed (e.g. `compose up`). | Read the Docker output on stderr; the message names the command. |
 | `sync_unavailable` | The stack needs its code synced to another host, but `mutagen` is not installed on this host. | Install Mutagen, or pass `--no-sync` if the files are already there. |
 | `sync_failed` | A Mutagen command failed or the first sync did not finish (e.g. the host dropped). | Read the message (Mutagen's last line) and check `sf sync ls`. |
+| `not_origin` | `sf move` ran on a host other than the one the stack was started from. | Run `sf move` on the host named in the message. |
+| `volume_exists` | `sf move` would overwrite volumes that already exist on the target (often the originals of an earlier move). | Pass `--overwrite-volumes` to replace them with the current data, or remove them. |
+| `move_failed` | Copying a volume or starting the stack on the target failed; the stack was started again on its original host. | Read the cause in the message; nothing was lost on the original host. |
 | `internal` | Anything else. | Report it with the message. |

@@ -44,6 +44,7 @@ Under development. See [`docs/plan.md`](docs/plan.md) for the phases.
 
 ```sh
 just check     # fmt, clippy, tests, cargo-deny, typos and architecture/docs checks
+just test-docker # integration tests that start real containers (needs Docker)
 just run hosts # cargo run -p softflow -- hosts
 ```
 

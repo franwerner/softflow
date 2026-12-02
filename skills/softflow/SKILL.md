@@ -24,6 +24,9 @@ machine reached over SSH) and tracks them with `softflow.*` Docker labels. Alway
 | `sf ls --json` | Stacks managed by softflow: project, host, running/total services, ports, origin. |
 | `sf up --json [--on <host>] [-f file] [-p name] [-- <compose up args>]` | Starts the compose project of the **current directory** on `<host>`; without `--on`, Softflow picks the host and says why in `placement`. |
 | `sf down --json [project] [-- <compose down args>]` | Stops a stack wherever it runs. Without `project`, uses the current directory's. |
+| `sf move --json <project> --to <host> [--overwrite-volumes]` | Moves a running stack and its named volumes to another host (originals kept). |
+| `sf move --json <project> --cleanup` | Deletes the volume copies a move left on hosts where the stack is not running. |
+| `sf doctor --json` | Checks docker, compose, mutagen, ssh-agent, the daemon, and SSH/`sf`/Docker on every host. |
 | `sf sync ls --json` | Code sync sessions (Mutagen) of remote stacks: project, host, root, state. |
 | `sf sync prune --json` | Removes paused sync sessions whose stack no longer exists. |
 | `sf probe --json` | Metrics of the local machine only. |
@@ -57,6 +60,9 @@ Run `sf up` from the project directory (where the compose file is). Host names c
   | `hosts_unreachable` | Some host is down; check `sf hosts`. |
   | `docker_unavailable` | Docker or the host's Docker context is not reachable. |
   | `docker_failed` | Read Docker's output on stderr and report it. |
+  | `not_origin` | Run `sf move` on the host named in the message. |
+  | `volume_exists` | Ask the user before retrying with `--overwrite-volumes` (it replaces data on the target). |
+  | `move_failed` | The stack is back on its original host; report the cause. |
   | `sync_unavailable` | Mutagen is missing on this host; tell the user to install it. |
   | `sync_failed` | Code sync failed; report the message and `sf sync ls`. |
   | `config_invalid`, `config_unreadable` | The user's `softflow.toml` needs fixing. |
@@ -73,6 +79,11 @@ Run `sf up` from the project directory (where the compose file is). Host names c
   if the user wants to move it.
 - Stacks tied to the local host (`network_mode: host`, Docker socket, devices, GPU) are
   refused on remote hosts. Only add `--force` if the user explicitly asks.
+- To free a host, prefer `sf move <project> --to <host>` over `sf down` + `sf up`: it keeps
+  the data. Only run `--cleanup` or `--overwrite-volumes` when the user agrees, since both
+  delete volumes.
+- When something fails for unclear reasons (SSH, Docker context, versions), run
+  `sf doctor --json` and relay the checks with `status` `fail` or `warn`.
 - Never pass `-v` to `sf down` (`sf down -- -v`) unless the user explicitly asks: it deletes
   the stack's volumes and data.
 - A stack on a remote host answers on `localhost:<port>` only while its tunnel is `active`.

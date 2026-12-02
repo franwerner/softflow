@@ -12,7 +12,8 @@ Phases in order. Each one ends with something usable and its "done" criteria.
 | 3 | Done: `sf daemon` (systemd user service via `sf daemon install`) reconciles `ssh -L` tunnels; verified with a stack on a remote host answering on `localhost`, reconnection and port-in-use reporting. |
 | 4 | Done: `sf up` syncs the project folder with Mutagen before starting a remote stack, `sf down` pauses it, `sf sync ls`/`prune`; verified with a nodemon server on a remote host reloading ~150 ms after each edit on the origin. |
 | 5 | Done: `sf up` without `--on` places the stack (already running, pin, local constraints, missing Mutagen, `prefer_local_above`, best score) and explains why; verified with a stack sent to a remote host when the local one was busy and a `network_mode: host` stack kept local. |
-| 6–7 | Not started. |
+| 6 | Done: `sf move` (named volumes copied with tar, rollback on failure, `--overwrite-volumes`, `--cleanup`), `sf doctor`, CLI integration tests (`just test-docker` for the ones that start containers); verified moving a Postgres database between hosts and back with identical data. |
+| 7 | Not started. |
 
 ## Phase 0 — Prepare the Windows host
 
