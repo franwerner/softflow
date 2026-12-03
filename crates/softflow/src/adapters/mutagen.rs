@@ -6,7 +6,7 @@ use std::process::Stdio;
 use std::time::Duration;
 
 use softflow_core::sync::{
-    DEFAULT_IGNORES, LABEL_SYNC, LABEL_SYNC_HOST, LABEL_SYNC_PROJECT, SyncSession, SyncSpec,
+    LABEL_SYNC, LABEL_SYNC_HOST, LABEL_SYNC_IGNORES, LABEL_SYNC_PROJECT, SyncSession, SyncSpec,
 };
 use tokio::process::Command;
 
@@ -112,6 +112,7 @@ pub async fn create(spec: &SyncSpec) -> Result<(), SyncError> {
         format!("{LABEL_SYNC}=true"),
         format!("{LABEL_SYNC_PROJECT}={}", spec.project),
         format!("{LABEL_SYNC_HOST}={}", spec.host),
+        format!("{LABEL_SYNC_IGNORES}={}", spec.ignores_fingerprint()),
     ];
     let beta = format!("{}:{}", spec.remote, spec.root);
     let mut args: Vec<&str> = vec!["sync", "create", "--name", &spec.name];
@@ -127,8 +128,8 @@ pub async fn create(spec: &SyncSpec) -> Result<(), SyncError> {
         "--default-directory-mode",
         "0755",
     ]);
-    for ignore in DEFAULT_IGNORES {
-        args.extend(["--ignore", ignore]);
+    for ignore in &spec.ignores {
+        args.extend(["--ignore", ignore.as_str()]);
     }
     args.extend([spec.root.as_str(), beta.as_str()]);
     run(&args, SYNC_TIMEOUT).await.map(drop)

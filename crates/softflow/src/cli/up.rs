@@ -157,7 +157,11 @@ pub(super) async fn start(
     let sync_status = if target.local {
         None
     } else {
-        sync_code(&project, target, &dir, args.no_sync, &mut warnings).await?
+        let ignores = config
+            .projects
+            .get(&project.name)
+            .map_or(&[][..], |settings| settings.sync_ignore.as_slice());
+        sync_code(&project, target, &dir, ignores, args.no_sync, &mut warnings).await?
     };
 
     let labels = stack_labels(&project.name, &local.name, &dir.display().to_string());
@@ -265,11 +269,13 @@ async fn place(
 }
 
 /// Bind-mounted code must exist, current, at the same path on the remote host (ADR 0006):
-/// syncs the project folder with Mutagen before the stack starts.
+/// syncs the project folder with Mutagen before the stack starts. `ignores` are the
+/// project's `sync_ignore` patterns.
 async fn sync_code(
     project: &ComposeProject,
     target: &HostConfig,
     dir: &Path,
+    ignores: &[String],
     no_sync: bool,
     warnings: &mut Vec<String>,
 ) -> anyhow::Result<Option<UpSync>> {
@@ -281,6 +287,7 @@ async fn sync_code(
         target.ssh_target(),
         &root,
         &binds,
+        ignores,
     );
     for bind in &plan.outside {
         warnings.push(format!(

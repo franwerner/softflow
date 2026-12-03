@@ -26,5 +26,10 @@ docker_context = "beta"
 
 # Optional per-project settings, keyed by compose project name.
 # `pin`: the host `sf up` uses for this project unless `--on` says otherwise.
+# `sync_ignore`: extra folders the code sync skips (Mutagen ignore patterns, like
+# .gitignore; "/x" only at the project root). Add the folders a stack writes to on the
+# remote host (uploads, logs, bind-mounted database data), so they never come back here.
+# node_modules, .next, dist, target, .turbo, .venv and __pycache__ are always skipped.
 # [projects.my-api]
 # pin = "beta"
+# sync_ignore = ["uploads", "/logs", "/data/postgres"]

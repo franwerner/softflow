@@ -29,6 +29,10 @@ pub struct Config {
 pub struct ProjectConfig {
     /// Host `sf up` always uses for this project unless `--on` says otherwise.
     pub pin: Option<String>,
+    /// Extra Mutagen ignore patterns (gitignore-like) for the code sync of this project:
+    /// folders a remote stack writes to (uploads, logs, bind-mounted database data).
+    #[serde(default)]
+    pub sync_ignore: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -144,6 +148,13 @@ impl Config {
             {
                 bail!("project `{project}` is pinned to `{pin}`, which is not a configured host");
             }
+            if let Some(bad) = settings
+                .sync_ignore
+                .iter()
+                .find(|pattern| pattern.trim().is_empty() || pattern.contains(['\n', '\r']))
+            {
+                bail!("project `{project}` has an invalid sync_ignore pattern: {bad:?}");
+            }
         }
         Ok(())
     }
@@ -237,6 +248,18 @@ mod tests {
         let config = Config::parse(&format!("{hosts}[projects.web]\npin = \"b\"\n")).unwrap();
         assert_eq!(config.projects["web"].pin.as_deref(), Some("b"));
         assert!(Config::parse(&format!("{hosts}[projects.web]\npin = \"c\"\n")).is_err());
+    }
+
+    #[test]
+    fn reads_and_validates_sync_ignore() {
+        let hosts = "[[hosts]]\nname = \"a\"\nlocal = true\n";
+        let config = Config::parse(&format!(
+            "{hosts}[projects.web]\nsync_ignore = [\"uploads\", \"/logs\"]\n"
+        ))
+        .unwrap();
+        assert_eq!(config.projects["web"].sync_ignore, ["uploads", "/logs"]);
+        assert!(config.projects["web"].pin.is_none());
+        assert!(Config::parse(&format!("{hosts}[projects.web]\nsync_ignore = [\" \"]\n")).is_err());
     }
 
     #[test]

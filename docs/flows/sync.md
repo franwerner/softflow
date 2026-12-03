@@ -47,11 +47,13 @@ sequenceDiagram
 mutagen sync create \
   --name sf-<project>-<host> \
   --label softflow=true --label softflow.project=<project> --label softflow.host=<host> \
+  --label softflow.ignores=<fingerprint of the ignore list> \
   --mode two-way-resolved \
   --ignore-vcs \
   --default-file-mode 0644 --default-directory-mode 0755 \
   --ignore node_modules --ignore .next --ignore dist --ignore target \
-  --ignore .turbo --ignore .venv \
+  --ignore .turbo --ignore .venv --ignore __pycache__ \
+  --ignore <each pattern of the project's sync_ignore> \
   <root> \
   <ssh target of the host>:<root>
 ```
@@ -61,8 +63,25 @@ mutagen sync create \
 - File modes: Mutagen's defaults (0600/0700) would hide the code from containers that run
   as another user, so files land as 0644 and folders as 0755.
 - The labels are how `sf` finds its sessions; `sf` keeps no state of its own (ADR 0004).
-- A different host, root or SSH target for the same project terminates the old session
-  before the new one is created, so two sessions never write the same project.
+- A different host, root, SSH target or ignore list for the same project terminates the old
+  session before the new one is created, so two sessions never write the same project.
+  Sessions created before the `softflow.ignores` label existed are recreated once.
+
+## What a remote stack writes
+
+The sync is two-way: whatever a container on the other host writes inside the project folder
+(uploads, logs, caches, the data of a database bind-mounted from the folder) is copied back
+to the origin. If both hosts change the same file, the origin's version wins and the other
+is lost. List those folders in the project's `sync_ignore` (`softflow.toml`):
+
+```toml
+[projects.my-api]
+sync_ignore = ["uploads", "/logs", "/data/postgres"]
+```
+
+Patterns follow Mutagen's ignore syntax (like `.gitignore`: `name` matches at any depth,
+`/name` only at the project root). Ignored folders stay on each host as they are; a named
+Docker volume is usually a better home for database data than a bind mount.
 
 ## Commands
 

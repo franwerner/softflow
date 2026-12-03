@@ -14,10 +14,19 @@ pub const LABEL_SYNC: &str = "softflow";
 pub const LABEL_SYNC_PROJECT: &str = "softflow.project";
 /// Label with the host the session syncs to.
 pub const LABEL_SYNC_HOST: &str = "softflow.host";
+/// Label with a fingerprint of the session's ignore list, so a changed list recreates it.
+pub const LABEL_SYNC_IGNORES: &str = "softflow.ignores";
 
 /// Folders never synced: each host installs its own dependencies and builds its own output.
-pub const DEFAULT_IGNORES: [&str; 6] =
-    ["node_modules", ".next", "dist", "target", ".turbo", ".venv"];
+pub const DEFAULT_IGNORES: [&str; 7] = [
+    "node_modules",
+    ".next",
+    "dist",
+    "target",
+    ".turbo",
+    ".venv",
+    "__pycache__",
+];
 
 /// The Mutagen session a stack needs on a host.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -30,6 +39,22 @@ pub struct SyncSpec {
     pub remote: String,
     /// Absolute path synced, identical on both hosts.
     pub root: String,
+    /// Mutagen ignore patterns: [`DEFAULT_IGNORES`] plus the project's `sync_ignore`.
+    pub ignores: Vec<String>,
+}
+
+impl SyncSpec {
+    /// Fingerprint of [`Self::ignores`] (16 hex digits, FNV-1a), stored in the
+    /// [`LABEL_SYNC_IGNORES`] label.
+    #[must_use]
+    pub fn ignores_fingerprint(&self) -> String {
+        let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+        for byte in self.ignores.join("\n").bytes() {
+            hash ^= u64::from(byte);
+            hash = hash.wrapping_mul(0x0100_0000_01b3);
+        }
+        format!("{hash:016x}")
+    }
 }
 
 /// What `sf up` must sync for a stack.
@@ -42,7 +67,8 @@ pub struct SyncPlan {
     pub outside: Vec<BindMount>,
 }
 
-/// Decides what to sync for a stack whose compose project lives in `root`.
+/// Decides what to sync for a stack whose compose project lives in `root`. `extra_ignores`
+/// are the project's own patterns, added after [`DEFAULT_IGNORES`].
 #[must_use]
 pub fn plan_sync(
     project: &str,
@@ -50,15 +76,25 @@ pub fn plan_sync(
     remote: &str,
     root: &str,
     binds: &[BindMount],
+    extra_ignores: &[String],
 ) -> SyncPlan {
     let (inside, outside): (Vec<&BindMount>, Vec<&BindMount>) =
         binds.iter().partition(|bind| is_within(&bind.source, root));
-    let spec = (!inside.is_empty()).then(|| SyncSpec {
-        name: session_name(project, host),
-        project: project.to_owned(),
-        host: host.to_owned(),
-        remote: remote.to_owned(),
-        root: root.trim_end_matches('/').to_owned(),
+    let spec = (!inside.is_empty()).then(|| {
+        let mut ignores: Vec<String> = DEFAULT_IGNORES.iter().map(|&i| i.to_owned()).collect();
+        for extra in extra_ignores {
+            if !ignores.contains(extra) {
+                ignores.push(extra.clone());
+            }
+        }
+        SyncSpec {
+            name: session_name(project, host),
+            project: project.to_owned(),
+            host: host.to_owned(),
+            remote: remote.to_owned(),
+            root: root.trim_end_matches('/').to_owned(),
+            ignores,
+        }
     });
     SyncPlan {
         spec,
@@ -143,13 +179,15 @@ impl SyncSession {
         }
     }
 
-    /// Whether this session already does what `spec` asks for.
+    /// Whether this session already does what `spec` asks for. Sessions created before the
+    /// ignores label existed do not match, so they are recreated once.
     fn matches(&self, spec: &SyncSpec) -> bool {
         self.name == spec.name
             && self.alpha.host.is_none()
             && self.alpha.path == spec.root
             && self.beta.path == spec.root
             && self.beta.host.as_deref() == Some(spec.remote.as_str())
+            && self.labels.get(LABEL_SYNC_IGNORES) == Some(&spec.ignores_fingerprint())
     }
 }
 
@@ -217,6 +255,7 @@ mod tests {
             "beta",
             ROOT,
             &[bind("/home/u/proyectos/web/src")],
+            &[],
         )
         .spec
         .unwrap()
@@ -229,6 +268,7 @@ mod tests {
                 (LABEL_SYNC.into(), "true".into()),
                 (LABEL_SYNC_PROJECT.into(), project.into()),
                 (LABEL_SYNC_HOST.into(), host.into()),
+                (LABEL_SYNC_IGNORES.into(), spec().ignores_fingerprint()),
             ]),
             paused,
             status: "watching".into(),
@@ -263,6 +303,7 @@ mod tests {
             "beta-ssh",
             "/home/u/proyectos/web/",
             &[bind("/home/u/proyectos/web/src"), bind("/srv/shared")],
+            &[],
         );
         let spec = plan.spec.unwrap();
         assert_eq!(spec.name, "sf-web-app-beta");
@@ -274,10 +315,44 @@ mod tests {
     #[test]
     fn plan_without_binds_inside_needs_no_session() {
         assert_eq!(
-            plan_sync("web", "beta", "beta", ROOT, &[bind("/srv/x")]).spec,
+            plan_sync("web", "beta", "beta", ROOT, &[bind("/srv/x")], &[]).spec,
             None
         );
-        assert_eq!(plan_sync("web", "beta", "beta", ROOT, &[]).spec, None);
+        assert_eq!(plan_sync("web", "beta", "beta", ROOT, &[], &[]).spec, None);
+    }
+
+    #[test]
+    fn project_ignores_follow_the_defaults_without_duplicates() {
+        let extra = ["uploads".to_owned(), "dist".to_owned(), "/logs".to_owned()];
+        let spec = plan_sync("web", "beta", "beta", ROOT, &[bind(ROOT)], &extra)
+            .spec
+            .unwrap();
+        assert_eq!(spec.ignores.len(), DEFAULT_IGNORES.len() + 2);
+        assert_eq!(spec.ignores[DEFAULT_IGNORES.len()..], ["uploads", "/logs"]);
+    }
+
+    #[test]
+    fn changed_or_missing_ignores_recreate_the_session() {
+        let mut changed = spec();
+        changed.ignores.push("uploads".into());
+        assert_ne!(changed.ignores_fingerprint(), spec().ignores_fingerprint());
+        let current = session("sf-web-beta", "web", "beta", "beta", false);
+        assert_eq!(
+            plan_actions(&changed, std::slice::from_ref(&current)),
+            vec![
+                SyncAction::Terminate("sf-web-beta".into()),
+                SyncAction::Create
+            ]
+        );
+        let mut legacy = current;
+        legacy.labels.remove(LABEL_SYNC_IGNORES);
+        assert_eq!(
+            plan_actions(&spec(), &[legacy]),
+            vec![
+                SyncAction::Terminate("sf-web-beta".into()),
+                SyncAction::Create
+            ]
+        );
     }
 
     #[test]
@@ -312,11 +387,15 @@ mod tests {
 
     #[test]
     fn parses_mutagen_json() {
-        let json = r#"[{"identifier":"sync_x","alpha":{"protocol":"local","path":"/home/u/proyectos/web","connected":true},
-            "beta":{"protocol":"ssh","host":"beta","path":"/home/u/proyectos/web"},"mode":"two-way-resolved",
-            "name":"sf-web-beta","labels":{"softflow":"true","softflow.host":"beta","softflow.project":"web"},
-            "paused":false,"status":"watching","successfulCycles":3}]"#;
-        let sessions: Vec<SyncSession> = serde_json::from_str(json).unwrap();
+        let json = format!(
+            r#"[{{"identifier":"sync_x","alpha":{{"protocol":"local","path":"/home/u/proyectos/web","connected":true}},
+            "beta":{{"protocol":"ssh","host":"beta","path":"/home/u/proyectos/web"}},"mode":"two-way-resolved",
+            "name":"sf-web-beta","labels":{{"softflow":"true","softflow.host":"beta","softflow.project":"web",
+            "softflow.ignores":"{}"}},
+            "paused":false,"status":"watching","successfulCycles":3}}]"#,
+            spec().ignores_fingerprint()
+        );
+        let sessions: Vec<SyncSession> = serde_json::from_str(&json).unwrap();
         assert_eq!(sessions[0].project(), "web");
         assert_eq!(sessions[0].host(), "beta");
         assert_eq!(sessions[0].state(), "watching");
