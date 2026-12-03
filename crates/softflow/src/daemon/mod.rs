@@ -196,7 +196,10 @@ async fn serve(
 ) -> anyhow::Result<()> {
     let (reader, mut writer) = stream.into_split();
     let mut line = String::new();
-    BufReader::new(reader).read_line(&mut line).await?;
+    // A client that only checks who owns the socket closes it without a request.
+    if BufReader::new(reader).read_line(&mut line).await? == 0 {
+        return Ok(());
+    }
     let request: Request = serde_json::from_str(&line)?;
 
     let mut error = None;
