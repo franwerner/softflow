@@ -16,6 +16,28 @@ sf doctor              # checks tools, SSH and Docker on every host
 sf daemon install      # once per machine: forwards ports of remote stacks to localhost
 ```
 
+## Install
+
+Linux x86_64 (static binary, no dependencies), on every host:
+
+```sh
+mkdir -p ~/.local/bin
+curl -fsSL https://github.com/franwerner/softflow/releases/latest/download/sf-x86_64-unknown-linux-musl.tar.gz \
+  | tar -xz -C ~/.local/bin
+sf --version
+```
+
+Or build from source: `cargo install --locked --git https://github.com/franwerner/softflow softflow`.
+
+Then, on the host you work from:
+
+1. Copy [`softflow.example.toml`](softflow.example.toml) to `~/.config/softflow/softflow.toml`
+   and list your hosts.
+2. `sf doctor` to check SSH, Docker and Mutagen on every host.
+3. `sf daemon install` to forward the ports of remote stacks to `localhost`.
+
+See [Requirements](#requirements) for what each host needs.
+
 ## For agents
 
 Every command takes `--json` (stable output and error codes, see
