@@ -74,21 +74,36 @@ enum DaemonAction {
 #[derive(Debug, serde::Serialize)]
 struct InstallOutput {
     schema_version: u32,
-    unit: String,
+    /// The systemd unit written, or `None` when another user's daemon serves the machine.
+    unit: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    shared_daemon_of: Option<String>,
 }
 
 async fn install_daemon(json: bool) -> anyhow::Result<()> {
-    let unit = crate::daemon::install::install().await?;
+    use crate::daemon::install::{Installed, install};
+    let installed = install().await?;
     if json {
+        let (unit, shared_daemon_of) = match installed {
+            Installed::Unit(unit) => (Some(unit.display().to_string()), None),
+            Installed::Shared { owner } => (None, Some(owner)),
+        };
         return output::print_json(&InstallOutput {
             schema_version: softflow_core::SCHEMA_VERSION,
-            unit: unit.display().to_string(),
+            unit,
+            shared_daemon_of,
         });
     }
-    println!(
-        "sf daemon installed and started ({}). Logs: journalctl --user -u softflow -f",
-        unit.display()
-    );
+    match installed {
+        Installed::Unit(unit) => println!(
+            "sf daemon installed and started ({}). Logs: journalctl --user -u softflow -f",
+            unit.display()
+        ),
+        Installed::Shared { owner } => println!(
+            "Nothing to install: the sf daemon of {owner} already serves this machine ({})",
+            crate::daemon::protocol::shared_socket_path().display()
+        ),
+    }
     Ok(())
 }
 

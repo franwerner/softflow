@@ -138,7 +138,13 @@ async fn local_checks(host: &str, has_remotes: bool) -> Vec<Check> {
             Ok(response) => check(
                 "daemon",
                 Status::Ok,
-                format!("running, {} tunnel(s)", response.tunnels.len()),
+                match client::other_users_daemon().await {
+                    Some(owner) => format!(
+                        "shared daemon of {owner}, {} tunnel(s)",
+                        response.tunnels.len()
+                    ),
+                    None => format!("running, {} tunnel(s)", response.tunnels.len()),
+                },
             ),
             Err(err) => check(
                 "daemon",

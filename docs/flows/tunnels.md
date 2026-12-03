@@ -60,7 +60,8 @@ stateDiagram-v2
   others are reported as conflicts in the `sf up` warnings.
 - **A host that does not answer** keeps its current tunnels: a network hiccup must not
   close them.
-- Socket: `$XDG_RUNTIME_DIR/softflow.sock`. Protocol: one JSON line per request
+- Socket: `$XDG_RUNTIME_DIR/softflow.sock`, plus `/run/softflow/softflow.sock` when that
+  directory exists (see "Several users on one machine"). Protocol: one JSON line per request
   (`{"op":"status"}` or `{"op":"reconcile"}`) and one per response
   (`{"tunnels":[...],"conflicts":[...],"error":null}`).
 - **Local containers:** each tunnel also listens on the gateway of the local Docker bridge
@@ -86,6 +87,32 @@ journalctl --user -u softflow -f
 The unit sets `SSH_AUTH_SOCK=%t/ssh-agent.socket` so keys with a passphrase come from the
 user's ssh-agent. Run `sf daemon install` again after updating `sf` (it restarts the
 service). `sf daemon` alone runs it in the foreground.
+
+## Several users on one machine
+
+The daemon tunnels every remote stack, whoever started it, and the ports on `127.0.0.1`
+serve every user. So a machine runs **one** daemon that all its users share:
+
+1. Once, as root, create the shared directory on every boot (`/run` is a tmpfs), for a
+   group that holds the users:
+
+   ```sh
+   groupadd -f softflow && usermod -aG softflow <user>   # for each user
+   echo 'd /run/softflow 2770 root softflow -' > /etc/tmpfiles.d/softflow.conf
+   systemd-tmpfiles --create /etc/tmpfiles.d/softflow.conf
+   ```
+
+2. One user runs `sf daemon install`, and enables lingering (`loginctl enable-linger`) so it
+   keeps running without a session. Their daemon also listens on
+   `/run/softflow/softflow.sock` (mode `0660`, the directory's group).
+3. The other users install nothing. `sf` tries their own socket, then the shared one, so
+   `sf up`, `sf down` and `sf ls` reach the shared daemon right away. `sf daemon install`
+   then answers `"unit": null, "shared_daemon_of": "<user>"`, and `sf daemon` exits
+   without starting, so no second daemon fights for the ports. `sf doctor` shows
+   `shared daemon of <user>`.
+
+The shared daemon uses its owner's `softflow.toml` and SSH access, so every user should
+list the same hosts. Without `/run/softflow`, each user keeps a private daemon as before.
 
 ## What the commands show
 

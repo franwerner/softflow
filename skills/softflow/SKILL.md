@@ -31,7 +31,7 @@ machine reached over SSH) and tracks them with `softflow.*` Docker labels. Alway
 | `sf sync ls --json` | Code sync sessions (Mutagen) of remote stacks: project, host, root, state. |
 | `sf sync prune --json` | Removes paused sync sessions whose stack no longer exists. |
 | `sf probe --json` | Metrics of the local machine only. |
-| `sf daemon install --json` | Installs and starts the daemon that forwards ports of remote stacks to `localhost` (systemd user service). Needed once per machine. |
+| `sf daemon install --json` | Installs and starts the daemon that forwards ports of remote stacks to `localhost` (systemd user service). Needed once per machine; returns `"unit": null, "shared_daemon_of": "<user>"` without installing when another user's daemon already serves the machine. |
 
 If the `softflow` MCP server is connected (tools `sf_hosts`, `sf_ls`, `sf_up`, `sf_down`,
 `sf_logs`, `sf_move`, `sf_doctor`), prefer the tools: they return the same JSON as below.
@@ -92,7 +92,8 @@ Run `sf up` from the project directory (where the compose file is). Host names c
 - Never pass `-v` to `sf down` (`sf down -- -v`) unless the user explicitly asks: it deletes
   the stack's volumes and data.
 - A stack on a remote host answers on `localhost:<port>` only while its tunnel is `active`.
-  If `sf ls` says `no_daemon`, run `sf daemon install`. If a tunnel is `failed` because the
+  If `sf ls` says `no_daemon`, run `sf daemon install` (it does nothing when the machine
+  already shares another user's daemon; then report that daemon's owner). If a tunnel is `failed` because the
   local port is in use, tell the user which port and process conflict.
 - On a remote host, `sf up` syncs the project folder first (the first time can take a
   while on a large project). Edit files on the local host only: the local copy wins

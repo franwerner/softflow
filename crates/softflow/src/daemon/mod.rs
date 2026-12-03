@@ -12,6 +12,7 @@ pub mod protocol;
 mod tunnels;
 
 use std::collections::BTreeSet;
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -23,7 +24,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{UnixListener, UnixStream};
 use tokio::sync::Mutex;
 
-use self::protocol::{Request, Response, socket_path};
+use self::protocol::{Request, Response, SHARED_DIR, shared_socket_path, socket_path};
 use self::tunnels::TunnelManager;
 use crate::adapters::docker;
 use crate::config::Config;
@@ -49,10 +50,20 @@ pub async fn run(config_path: Option<&Path>) -> anyhow::Result<()> {
             format!("sf daemon is already running ({})", socket.display()),
         ));
     }
+    // One daemon per machine: tunnels bind ports every user shares, so a second daemon
+    // would only fight the first one for them.
+    if let Some(owner) = client::other_users_daemon().await {
+        tracing::info!(
+            "the sf daemon of {owner} already serves this machine ({}); not starting another",
+            shared_socket_path().display()
+        );
+        return Ok(());
+    }
     let _ = std::fs::remove_file(&socket);
     let listener = UnixListener::bind(&socket)
         .with_context(|| format!("cannot listen on {}", socket.display()))?;
-    tracing::info!(socket = %socket.display(), "sf daemon started");
+    let shared = bind_shared();
+    tracing::info!(socket = %socket.display(), shared = shared.is_some(), "sf daemon started");
 
     let config_path: Option<PathBuf> = config_path.map(Path::to_path_buf);
     let manager: Shared = Arc::new(Mutex::new(TunnelManager::default()));
@@ -85,8 +96,8 @@ pub async fn run(config_path: Option<&Path>) -> anyhow::Result<()> {
     let mut terminate = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
     loop {
         tokio::select! {
-            accepted = listener.accept() => {
-                let (stream, _) = accepted?;
+            accepted = accept_any(&listener, shared.as_ref()) => {
+                let stream = accepted?;
                 let manager = manager.clone();
                 let config_path = config_path.clone();
                 tokio::spawn(async move {
@@ -104,7 +115,50 @@ pub async fn run(config_path: Option<&Path>) -> anyhow::Result<()> {
     background.abort();
     manager.lock().await.shutdown().await;
     let _ = std::fs::remove_file(&socket);
+    if shared.is_some() {
+        let _ = std::fs::remove_file(shared_socket_path());
+    }
     Ok(())
+}
+
+/// Also listens on the machine's shared socket when [`SHARED_DIR`] exists, readable and
+/// writable by its group. Without the directory, or without permission, only the user's
+/// own socket is used.
+fn bind_shared() -> Option<UnixListener> {
+    if !Path::new(SHARED_DIR).is_dir() {
+        return None;
+    }
+    let path = shared_socket_path();
+    // Only reached when no daemon answers there, so the file is stale.
+    let _ = std::fs::remove_file(&path);
+    let listener = match UnixListener::bind(&path) {
+        Ok(listener) => listener,
+        Err(err) => {
+            tracing::warn!("cannot listen on {}: {err}", path.display());
+            return None;
+        }
+    };
+    if let Err(err) = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o660)) {
+        tracing::warn!("cannot open {} to its group: {err}", path.display());
+    }
+    Some(listener)
+}
+
+/// The next connection on the user's socket or the shared one.
+async fn accept_any(
+    own: &UnixListener,
+    shared: Option<&UnixListener>,
+) -> std::io::Result<UnixStream> {
+    let shared_accept = async {
+        match shared {
+            Some(listener) => listener.accept().await,
+            None => std::future::pending().await,
+        }
+    };
+    tokio::select! {
+        accepted = own.accept() => accepted.map(|(stream, _)| stream),
+        accepted = shared_accept => accepted.map(|(stream, _)| stream),
+    }
 }
 
 /// Recomputes the desired tunnels from the hosts and applies them.

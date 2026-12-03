@@ -24,6 +24,15 @@ pub struct Response {
     pub error: Option<String>,
 }
 
+/// Directory where the daemon also listens when it exists, so every user of the machine in
+/// its group reaches one shared daemon (flow `tunnels.md`, "Several users on one machine").
+pub const SHARED_DIR: &str = "/run/softflow";
+
+/// The machine-wide socket inside [`SHARED_DIR`].
+pub fn shared_socket_path() -> PathBuf {
+    PathBuf::from(SHARED_DIR).join("softflow.sock")
+}
+
 /// `$XDG_RUNTIME_DIR/softflow.sock`, or `/tmp/softflow-<user>.sock` without it.
 pub fn socket_path() -> PathBuf {
     if let Some(runtime) = std::env::var_os("XDG_RUNTIME_DIR") {

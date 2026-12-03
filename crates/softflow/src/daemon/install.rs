@@ -10,9 +10,20 @@ use crate::error::fail;
 
 const UNIT_NAME: &str = "softflow.service";
 
-/// Writes `~/.config/systemd/user/softflow.service`, then enables and starts it.
-/// Returns the unit path.
-pub async fn install() -> anyhow::Result<PathBuf> {
+/// What `sf daemon install` did.
+pub enum Installed {
+    /// The user service was written (this path), enabled and started.
+    Unit(PathBuf),
+    /// Nothing: the daemon of this other user already serves the machine.
+    Shared { owner: String },
+}
+
+/// Writes `~/.config/systemd/user/softflow.service`, then enables and starts it, unless
+/// another user's daemon already serves the machine through the shared socket.
+pub async fn install() -> anyhow::Result<Installed> {
+    if let Some(owner) = super::client::other_users_daemon().await {
+        return Ok(Installed::Shared { owner });
+    }
     let exe = std::env::current_exe().context("cannot find the sf executable")?;
     let dir = std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
@@ -29,7 +40,7 @@ pub async fn install() -> anyhow::Result<PathBuf> {
     systemctl(&["enable", "--now", UNIT_NAME]).await?;
     // Restart so a reinstall picks up a new binary.
     systemctl(&["restart", UNIT_NAME]).await?;
-    Ok(unit)
+    Ok(Installed::Unit(unit))
 }
 
 fn unit_file(exe: &str) -> String {
