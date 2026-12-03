@@ -40,8 +40,7 @@ Full details in [`docs/`](docs/index.md).
 
 ## Status
 
-All planned phases (0–7) are done and verified on real hosts; see
-[`docs/plan.md`](docs/plan.md).
+All planned features are done and verified on real hosts.
 
 ## Requirements
 

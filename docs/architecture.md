@@ -97,7 +97,6 @@ softflow/
 ├── docs/
 │   ├── index.md
 │   ├── architecture.md
-│   ├── plan.md
 │   ├── adr/      (index.md + NNNN-title.md)
 │   └── flows/    (index.md + flow-name.md)
 ├── scripts/                   # check-doc-indexes, check-core-deps, setup-windows-host...
