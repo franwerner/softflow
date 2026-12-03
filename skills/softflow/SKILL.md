@@ -99,3 +99,9 @@ Run `sf up` from the project directory (where the compose file is). Host names c
   conflicts. Bind mounts outside the project folder are not synced (`sf up` warns).
 - Hot reload on a remote host needs a watcher that follows file renames (Vite, Next.js,
   nodemon); `node --watch` reloads only once.
+- The sync is two-way: what a remote container writes inside the project folder comes back
+  to the local host. If a stack writes uploads, logs or database files there, suggest adding
+  those folders to `sync_ignore` under `[projects.<name>]` in `softflow.toml`.
+- A local container reaches a remote stack's port at `host.docker.internal:<port>` only with
+  `extra_hosts: ["host.docker.internal:host-gateway"]`, and only if the host firewall lets
+  Docker networks reach the bridge gateway (`sf daemon` listens there too).
