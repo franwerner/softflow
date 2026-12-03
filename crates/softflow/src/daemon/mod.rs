@@ -25,6 +25,7 @@ use tokio::sync::Mutex;
 
 use self::protocol::{Request, Response, socket_path};
 use self::tunnels::TunnelManager;
+use crate::adapters::docker;
 use crate::config::Config;
 use crate::error::fail;
 use crate::inventory;
@@ -112,10 +113,12 @@ async fn reconcile_now(config_path: Option<&Path>, manager: &Shared) -> anyhow::
     let local = config.local_host().name.clone();
     let (stacks, errors) = inventory::collect(&config).await?;
     let (mut desired, conflicts) = desired_tunnels(&local, &stacks);
+    let gateway = docker::bridge_gateway().await;
 
     // A host that did not answer keeps its tunnels: a network hiccup must not close them.
     let unreachable: BTreeSet<&str> = errors.iter().map(|e| e.host.as_str()).collect();
     let mut manager = manager.lock().await;
+    manager.set_gateway(gateway);
     for spec in manager.specs() {
         if unreachable.contains(spec.host.as_str()) && !desired.contains(&spec) {
             desired.push(spec);

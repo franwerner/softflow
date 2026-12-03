@@ -63,8 +63,18 @@ stateDiagram-v2
 - Socket: `$XDG_RUNTIME_DIR/softflow.sock`. Protocol: one JSON line per request
   (`{"op":"status"}` or `{"op":"reconcile"}`) and one per response
   (`{"tunnels":[...],"conflicts":[...],"error":null}`).
-- Listening on `127.0.0.1` is enough: local containers reach it through
-  `host.docker.internal`.
+- **Local containers:** each tunnel also listens on the gateway of the local Docker bridge
+  (`docker0`, usually `172.17.0.1`, read with `docker network inspect bridge`), with a second
+  `-L <gateway>:<p>:127.0.0.1:<p>`. `127.0.0.1` alone is not enough: a container reaches the
+  host through `host.docker.internal`, which resolves to that gateway, not to loopback.
+  - The container needs `extra_hosts: ["host.docker.internal:host-gateway"]` (Linux does not
+    define `host.docker.internal` by itself).
+  - A host firewall must accept TCP from the Docker networks to the gateway. With `ufw`
+    (default input policy `DROP`):
+    `ufw allow proto tcp from 172.16.0.0/12 to 172.17.0.1` and the same from
+    `192.168.0.0/16` (Docker's default address pools).
+  - The gateway listener is best effort: if that address or port is taken, the tunnel still
+    works on `localhost` and the daemon logs a warning.
 
 ## Installing the daemon
 

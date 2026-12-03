@@ -1,6 +1,7 @@
 //! Runs and supervises one `ssh -N -L` process per tunnel (ADR 0007).
 
 use std::collections::BTreeMap;
+use std::net::Ipv4Addr;
 use std::process::Stdio;
 use std::time::{Duration, Instant};
 
@@ -33,9 +34,17 @@ struct Tunnel {
 pub struct TunnelManager {
     tunnels: BTreeMap<u16, Tunnel>,
     conflicts: Vec<TunnelSpec>,
+    /// Docker bridge gateway: tunnels also listen there, so local containers reach them
+    /// through `host.docker.internal`.
+    gateway: Option<Ipv4Addr>,
 }
 
 impl TunnelManager {
+    /// Sets the Docker bridge gateway that tunnels started from now on also listen on.
+    pub fn set_gateway(&mut self, gateway: Option<Ipv4Addr>) {
+        self.gateway = gateway;
+    }
+
     /// Makes the running tunnels match `desired` (each with its SSH target).
     pub async fn apply(&mut self, desired: Vec<(TunnelSpec, String)>, conflicts: Vec<TunnelSpec>) {
         let desired_specs: Vec<TunnelSpec> = desired.iter().map(|(spec, _)| spec.clone()).collect();
@@ -75,6 +84,7 @@ impl TunnelManager {
     /// Updates states from the `ssh` processes and (re)starts tunnels that are due.
     pub async fn refresh(&mut self) {
         let now = Instant::now();
+        let gateway = self.gateway;
         for tunnel in self.tunnels.values_mut() {
             if let Some(child) = tunnel.child.as_mut() {
                 match child.try_wait() {
@@ -101,7 +111,7 @@ impl TunnelManager {
                 }
             }
             if tunnel.child.is_none() && now >= tunnel.retry_at {
-                tunnel.spawn();
+                tunnel.spawn(gateway);
             }
         }
     }
@@ -142,35 +152,47 @@ impl TunnelManager {
 }
 
 impl Tunnel {
-    fn spawn(&mut self) {
+    /// Starts `ssh`, listening on localhost and, when it is free, on the Docker gateway too.
+    fn spawn(&mut self, gateway: Option<Ipv4Addr>) {
+        let port = self.spec.port;
         // ssh only says "Could not request local forwarding"; give a clearer reason.
-        if let Err(err) = std::net::TcpListener::bind(("127.0.0.1", self.spec.port)) {
+        if let Err(err) = std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, port)) {
             let reason = if err.kind() == std::io::ErrorKind::AddrInUse {
-                format!(
-                    "localhost:{} is already in use by another process on this host",
-                    self.spec.port
-                )
+                format!("localhost:{port} is already in use by another process on this host")
             } else {
-                format!("cannot use localhost:{}: {err}", self.spec.port)
+                format!("cannot use localhost:{port}: {err}")
             };
             self.mark_failed(reason, Instant::now());
             return;
         }
-        let forward = format!("127.0.0.1:{0}:127.0.0.1:{0}", self.spec.port);
-        let result = Command::new("ssh")
-            .args([
-                "-N",
-                "-o",
-                "BatchMode=yes",
-                "-o",
-                "ExitOnForwardFailure=yes",
-                "-o",
-                "ServerAliveInterval=10",
-                "-o",
-                "ServerAliveCountMax=3",
-                "-L",
-                &forward,
-            ])
+        let mut forwards = vec![forward(Ipv4Addr::LOCALHOST, port)];
+        // Best effort: localhost keeps working even if containers cannot use this port.
+        if let Some(gateway) = gateway {
+            match std::net::TcpListener::bind((gateway, port)) {
+                Ok(_) => forwards.push(forward(gateway, port)),
+                Err(err) => tracing::warn!(
+                    port,
+                    %gateway,
+                    "local containers will not reach this tunnel: {err}"
+                ),
+            }
+        }
+        let mut command = Command::new("ssh");
+        command.args([
+            "-N",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ExitOnForwardFailure=yes",
+            "-o",
+            "ServerAliveInterval=10",
+            "-o",
+            "ServerAliveCountMax=3",
+        ]);
+        for spec in &forwards {
+            command.args(["-L", spec]);
+        }
+        let result = command
             .arg(&self.ssh_target)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -195,5 +217,27 @@ impl Tunnel {
         self.reason = Some(reason);
         self.failures += 1;
         self.retry_at = now + Duration::from_secs(retry_delay_secs(self.failures));
+    }
+}
+
+/// `ssh -L` spec: listen on `bind:port` here, reach `127.0.0.1:port` on the remote host.
+fn forward(bind: Ipv4Addr, port: u16) -> String {
+    format!("{bind}:{port}:127.0.0.1:{port}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn forward_always_targets_the_remote_loopback() {
+        assert_eq!(
+            forward(Ipv4Addr::new(172, 17, 0, 1), 5432),
+            "172.17.0.1:5432:127.0.0.1:5432"
+        );
+        assert_eq!(
+            forward(Ipv4Addr::LOCALHOST, 3000),
+            "127.0.0.1:3000:127.0.0.1:3000"
+        );
     }
 }

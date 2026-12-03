@@ -1,6 +1,7 @@
 //! Docker adapter: runs the `docker` CLI, locally or against a remote host through a
 //! Docker context (ADR 0003).
 
+use std::net::Ipv4Addr;
 use std::time::Duration;
 
 use serde::Deserialize;
@@ -118,6 +119,36 @@ pub async fn count_running_containers() -> Option<u32> {
     u32::try_from(lines).ok()
 }
 
+/// Gateway of the local Docker's default bridge (`docker0`). `host-gateway` points there, so
+/// local containers reach the host at this address through `host.docker.internal`.
+/// `None` if Docker does not answer.
+pub async fn bridge_gateway() -> Option<Ipv4Addr> {
+    let output = DockerTarget::local()
+        .command()
+        .args([
+            "network",
+            "inspect",
+            "bridge",
+            "--format",
+            "{{range .IPAM.Config}}{{.Gateway}} {{end}}",
+        ])
+        .output();
+    let output = tokio::time::timeout(DOCKER_TIMEOUT, output)
+        .await
+        .ok()?
+        .ok()?;
+    if !output.status.success() {
+        tracing::debug!(status = %output.status, "docker network inspect bridge failed");
+        return None;
+    }
+    parse_gateway(&String::from_utf8_lossy(&output.stdout))
+}
+
+/// First IPv4 address in the gateways printed by `docker network inspect`.
+fn parse_gateway(text: &str) -> Option<Ipv4Addr> {
+    text.split_whitespace().find_map(|word| word.parse().ok())
+}
+
 /// Last non-empty line of a command's stderr, for error messages.
 pub fn last_line(stderr: &[u8]) -> String {
     String::from_utf8_lossy(stderr)
@@ -142,6 +173,15 @@ mod tests {
         assert_eq!(row.names, "shop-db-1");
         assert_eq!(parse_docker_labels(&row.labels)["softflow.project"], "shop");
         assert!(parse_docker_ports(&row.ports).contains(&55332));
+    }
+
+    #[test]
+    fn parses_the_ipv4_bridge_gateway() {
+        assert_eq!(
+            parse_gateway("fd00::1 172.17.0.1 \n"),
+            Some(Ipv4Addr::new(172, 17, 0, 1))
+        );
+        assert_eq!(parse_gateway(" \n"), None);
     }
 
     #[test]
