@@ -33,10 +33,11 @@ impl Default for PlacementPolicy {
 /// Score from 0 to 100 of a host: 60 % available RAM, 30 % free CPU, 10 % free disk.
 #[must_use]
 pub fn score(metrics: &HostMetrics, policy: &PlacementPolicy) -> u8 {
-    if metrics.memory.available_mb < policy.min_free_mem_mb {
+    let available_mb = metrics.memory.effective_available_mb();
+    if available_mb < policy.min_free_mem_mb {
         return 0;
     }
-    let memory = ratio(metrics.memory.available_mb, metrics.memory.total_mb);
+    let memory = ratio(available_mb, metrics.memory.total_mb);
     let cpu = (100.0 - f64::from(metrics.cpu.usage_pct)).clamp(0.0, 100.0) / 100.0;
     let disk = ratio(metrics.disk.available_gb, metrics.disk.total_gb);
 
@@ -201,7 +202,7 @@ fn to_percent(value: f64) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::host::{CpuMetrics, DiskMetrics, MemoryMetrics};
+    use crate::host::{CpuMetrics, DiskMetrics, MemoryMetrics, WindowsMemory};
 
     fn metrics(cpu_pct: f32, mem_available_mb: u64, disk_available_gb: u64) -> HostMetrics {
         HostMetrics {
@@ -215,6 +216,7 @@ mod tests {
             memory: MemoryMetrics {
                 total_mb: 16_000,
                 available_mb: mem_available_mb,
+                windows: None,
             },
             disk: DiskMetrics {
                 path: "/home".into(),
@@ -258,6 +260,23 @@ mod tests {
         let busy = score(&metrics(40.0, 3000, 50), &policy);
         let free = score(&metrics(40.0, 12_000, 50), &policy);
         assert!(free > busy, "free={free} busy={busy}");
+    }
+
+    #[test]
+    fn wsl_host_is_limited_by_windows_free_memory() {
+        let policy = PlacementPolicy::default();
+        let mut m = metrics(0.0, 16_000, 100);
+        m.memory.windows = Some(WindowsMemory {
+            total_mb: 32_000,
+            available_mb: 4000,
+        });
+        // 25 % RAM (15) + 100 % CPU (30) + 100 % disk (10) = 55
+        assert_eq!(score(&m, &policy), 55);
+        m.memory.windows = Some(WindowsMemory {
+            total_mb: 32_000,
+            available_mb: 1000,
+        });
+        assert_eq!(score(&m, &policy), 0);
     }
 
     #[test]

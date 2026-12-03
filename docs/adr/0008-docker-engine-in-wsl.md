@@ -22,7 +22,11 @@ the Windows disk through a slow layer, with no inotify events (hot reload breaks
 - Native file and inotify performance.
 - The path matches the one on the other hosts (ADR 0006).
 - The initial installation requires administrator rights and probably a restart (script
-  `scripts/setup-windows-host.ps1`, phase 0; flow in `docs/flows/setup-windows-host.md`).
+  `scripts/setup-windows-host.ps1`; flow in `docs/flows/setup-windows-host.md`).
+- Metrics measured inside the VM do not see Windows: its apps' memory is invisible to the
+  VM. `sf probe` therefore also reads Windows' memory through interop and the score uses
+  the lower free value (flow `probe-and-hosts.md`). The VM's disk is a virtual disk, so its
+  free space can overstate what Windows really has.
 - Caution with tools packaged as MSIX apps (including some desktop apps): writes they make
   under `%APPDATA%` or `%LOCALAPPDATA%` are virtualized. Setup scripts therefore write
   outside AppData.

@@ -27,8 +27,31 @@ pub struct CpuMetrics {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MemoryMetrics {
+    /// Memory seen by this machine (on WSL2, the VM's).
     pub total_mb: u64,
     pub available_mb: u64,
+    /// Set when this host is WSL2: memory of the Windows machine that runs the VM. The VM's
+    /// own numbers miss what Windows apps use (ADR 0008).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub windows: Option<WindowsMemory>,
+}
+
+/// Physical memory of the Windows machine under a WSL2 host.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WindowsMemory {
+    pub total_mb: u64,
+    pub available_mb: u64,
+}
+
+impl MemoryMetrics {
+    /// Memory a new stack can really use: on WSL2, the lower of the VM's free memory and
+    /// Windows' free memory, since the VM only grows by taking memory from Windows.
+    #[must_use]
+    pub fn effective_available_mb(&self) -> u64 {
+        self.windows.map_or(self.available_mb, |windows| {
+            self.available_mb.min(windows.available_mb)
+        })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

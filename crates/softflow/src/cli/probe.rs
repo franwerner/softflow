@@ -25,6 +25,13 @@ pub async fn run(json: bool) -> anyhow::Result<()> {
         gb(metrics.memory.available_mb),
         gb(metrics.memory.total_mb)
     );
+    if let Some(windows) = metrics.memory.windows {
+        println!(
+            "windows:     {:.1} GB free of {:.1} GB (this host is WSL2: it counts the lower free value)",
+            gb(windows.available_mb),
+            gb(windows.total_mb)
+        );
+    }
     println!(
         "disk:        {} GB free of {} GB ({})",
         metrics.disk.available_gb, metrics.disk.total_gb, metrics.disk.path

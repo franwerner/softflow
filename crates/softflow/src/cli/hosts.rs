@@ -87,7 +87,7 @@ fn print_table(reports: &[HostReport]) {
                 let cpu = format!("{:.0}%/{}", metrics.cpu.usage_pct, metrics.cpu.cores);
                 let ram = format!(
                     "{:.1}/{:.1} GB",
-                    gb(metrics.memory.available_mb),
+                    gb(metrics.memory.effective_available_mb()),
                     gb(metrics.memory.total_mb)
                 );
                 let disk = format!("{} GB", metrics.disk.available_gb);

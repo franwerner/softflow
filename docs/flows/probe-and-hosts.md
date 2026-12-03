@@ -20,6 +20,13 @@ Runs on the local host and exits. Agents and scripts consume the JSON output. Ex
 }
 ```
 
+On a WSL2 host, `memory` also has `"windows": { "total_mb", "available_mb" }`: the memory of
+the Windows machine, read through interop with `powershell.exe` (`Get-CimInstance
+Win32_OperatingSystem`, about 0.7 s, run while the CPU is being measured). The VM's own
+numbers miss what Windows apps use, and the VM only grows by taking memory from Windows, so
+the score and the `FREE MEMORY` column use the lower of the two free values. If
+`powershell.exe` does not answer, the field is left out and only the VM counts.
+
 ## `sf hosts`
 
 ```mermaid
@@ -50,7 +57,7 @@ is configurable with `sf_path`. Each remote probe has a 3 s timeout.
 
 The score (0 to 100, higher = more free) is computed by `core::placement`:
 
-- 60% available RAM (relative),
+- 60% available RAM (relative; on WSL2, the lower of the VM's and Windows' free memory),
 - 30% free CPU (100 − usage),
 - 10% available disk.
 
