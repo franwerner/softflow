@@ -35,7 +35,8 @@ machine reached over SSH) and tracks them with `softflow.*` Docker labels. Alway
 
 If the `softflow` MCP server is connected (tools `sf_hosts`, `sf_ls`, `sf_up`, `sf_down`,
 `sf_logs`, `sf_move`, `sf_doctor`), prefer the tools: they return the same JSON as below.
-`sf_up` takes the absolute project folder as `path`.
+`sf_up` takes the absolute project folder as `path`; `sf_down` takes the project name
+(`project`) or that same `path`.
 
 Run `sf up` from the project directory (where the compose file is). Host names come from
 `~/.config/softflow/softflow.toml` (`sf hosts` lists them).

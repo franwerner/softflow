@@ -23,7 +23,8 @@ const STDERR_TAIL: usize = 20;
 
 const INSTRUCTIONS: &str = "Softflow places docker compose stacks on whichever development host \
 has room and forwards their ports to localhost. Use sf_up instead of `docker compose up` \
-(pass the absolute project folder as `path`), sf_down instead of `docker compose down`, sf_ls \
+(pass the absolute project folder as `path`), sf_down instead of `docker compose down` (the \
+project name or the same `path`), sf_ls \
 to see what runs where, sf_hosts for free resources. Results are the JSON of `sf --json`; on \
 failure, branch on error.code. Relay `warnings` and `placement.reason` to the user.";
 
@@ -65,9 +66,11 @@ struct UpParams {
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
-struct ProjectParams {
-    /// Project name, as listed by `sf_ls`.
-    project: String,
+struct DownParams {
+    /// Project name, as listed by `sf_ls`. Give this or `path`.
+    project: Option<String>,
+    /// Absolute project folder, as passed to `sf_up`. Used when `project` is omitted.
+    path: Option<String>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -120,16 +123,7 @@ impl SoftflowMcp {
         &self,
         Parameters(params): Parameters<UpParams>,
     ) -> Result<CallToolResult, ErrorData> {
-        let path = PathBuf::from(&params.path);
-        if !path.is_absolute() || !path.is_dir() {
-            return Err(ErrorData::invalid_params(
-                format!(
-                    "`path` must be an existing absolute folder: {}",
-                    params.path
-                ),
-                None,
-            ));
-        }
+        let path = project_folder(&params.path)?;
         let mut args = vec!["up".to_owned()];
         if let Some(on) = params.on {
             args.extend(["--on".to_owned(), on]);
@@ -150,13 +144,22 @@ impl SoftflowMcp {
         self.sf(&args, Some(&path)).await
     }
 
-    /// Stop a stack wherever it runs (its volumes and data are kept).
+    /// Stop a stack wherever it runs (its volumes and data are kept). Give the project name
+    /// or the project folder.
     #[tool(annotations(destructive_hint = false, open_world_hint = false))]
     async fn sf_down(
         &self,
-        Parameters(params): Parameters<ProjectParams>,
+        Parameters(params): Parameters<DownParams>,
     ) -> Result<CallToolResult, ErrorData> {
-        self.sf(&["down", &params.project], None).await
+        match (params.project, params.path) {
+            (Some(project), _) => self.sf(&["down", &project], None).await,
+            // `sf down` without a name stops the project of its working directory.
+            (None, Some(path)) => self.sf(&["down"], Some(&project_folder(&path)?)).await,
+            (None, None) => Err(ErrorData::invalid_params(
+                "give `project` (as listed by sf_ls) or `path` (the project folder)",
+                None,
+            )),
+        }
     }
 
     /// Recent logs of a stack, wherever it runs.
@@ -237,6 +240,18 @@ impl SoftflowMcp {
             ))])),
         }
     }
+}
+
+/// A tool's `path` argument: it must name an existing absolute folder.
+fn project_folder(path: &str) -> Result<PathBuf, ErrorData> {
+    let folder = PathBuf::from(path);
+    if folder.is_absolute() && folder.is_dir() {
+        return Ok(folder);
+    }
+    Err(ErrorData::invalid_params(
+        format!("`path` must be an existing absolute folder: {path}"),
+        None,
+    ))
 }
 
 #[tool_handler]
